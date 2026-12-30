@@ -132,6 +132,7 @@ export type PhotoView = {
   hasPigeon: boolean
   posing: boolean
   leader: number
+  me: number
 }
 
 const camera = new PerspectiveCamera(41, W / H, 10, 2200)
@@ -225,7 +226,7 @@ function createPhotoBooth() {
     actor.body.add(crown)
     const shade = new Mesh(new PlaneGeometry(52, 44), shadowMat)
     shade.rotation.x = -Math.PI / 2
-    const ring = new Mesh(new RingGeometry(19, 24, 28), new MeshBasicMaterial({ color: id ? col : gold }))
+    const ring = new Mesh(new RingGeometry(19, 24, 28), new MeshBasicMaterial({ color: col }))
     ring.rotation.x = -Math.PI / 2
     scene.add(actor.body, shade, ring)
     return { ...actor, shade, ring, crown }
@@ -265,6 +266,7 @@ function createPhotoBooth() {
       if (a.crown.visible) a.crown.rotation.y = t * 2.6
       a.shade.position.set(x + 3, 0.8, z - 3)
       a.ring.position.set(x, 1.2, z)
+      a.ring.material.color.set(p.id === v.me ? gold : colors[p.id])
     }
 
     render(c, scene, camera)

@@ -1,10 +1,11 @@
-import { colors, dist, type Factory } from '../engine.ts'
+import { colors, dist, drag, drop, grab, pack, refill, solo, sticks, unpack, type Factory } from '../engine.ts'
 import { box, cream, face, gold, ink, label, oval, pointer, pop, red } from '../art.ts'
 import { view } from '../three/index.ts'
 import type { SpinCoin } from '../three/carousel.ts'
 
 // 3D Giant Spinning Carnival Wheel (Fırıldak Döner!) — Jamboree Bumper Spinner Survival!
-export const firildak: Factory = (rng, hard, fx) => {
+export const firildak: Factory = (rng, hard, fx, { me, seats, only } = solo(fx)) => {
+  const bot = (id: number) => seats[id] === 'bot'
   const scores = [0, 0, 0, 0]
   const radius = 136
   const starts: [number, number][] = [
@@ -38,36 +39,31 @@ export const firildak: Factory = (rng, hard, fx) => {
   let t = 0,
     wheelAngle = 0,
     spinDir = 1,
-    flipClock = 4.8,
-    ax = 0,
-    ay = 0,
-    dx = 0,
-    dy = 0,
-    kos = 0
+    flipClock = 4.8
+  const kos = [0, 0, 0, 0]
+  const stick = sticks()
 
   return {
     duration: 16,
-    press(x, y) {
-      ax = x
-      ay = y
-      dx = dy = 0
+    press(x, y, seat = me) {
+      grab(stick[seat], x, y)
     },
-    move(x, y) {
-      dx = x - ax
-      dy = y - ay
-      if (dist(dx, dy) > 8) players[0].moved = true
+    move(x, y, seat = me) {
+      drag(stick[seat], x, y)
+      if (dist(stick[seat].dx, stick[seat].dy) > 8) players[seat].moved = true
     },
-    release() {
-      const me = players[0]
+    release(_x, _y, seat = me) {
+      const p = players[seat]
+      const { dx, dy } = stick[seat]
       const n = dist(dx, dy)
-      if (!me.out && n > 10 && me.dash <= 0) {
-        me.vx += (dx / n) * 280
-        me.vz += (dy / n) * 280
-        me.dash = 0.2
-        me.moved = true
-        fx.sound('jump')
+      if (!p.out && n > 10 && p.dash <= 0) {
+        p.vx += (dx / n) * 280
+        p.vz += (dy / n) * 280
+        p.dash = 0.2
+        p.moved = true
+        only(seat).sound('jump')
       }
-      dx = dy = 0
+      drop(stick[seat])
     },
     update(dt, input) {
       t += dt
@@ -80,7 +76,7 @@ export const firildak: Factory = (rng, hard, fx) => {
       }
       const omega = spinDir * (hard ? 1.15 : 0.92)
       wheelAngle += omega * dt
-      if (!input.down) dx = dy = 0
+      if (!input.down) drop(stick[me])
 
       for (const p of players) {
         if (p.dash > 0) p.dash = Math.max(0, p.dash - dt)
@@ -99,7 +95,7 @@ export const firildak: Factory = (rng, hard, fx) => {
         }
 
         // Survival point each second on the spinning wheel (gated on movement for idle safety!)
-        if (p.id > 0 || p.moved) {
+        if (bot(p.id) || p.moved) {
           p.secAcc += dt
           if (p.secAcc >= 1) {
             p.secAcc -= 1
@@ -117,9 +113,8 @@ export const firildak: Factory = (rng, hard, fx) => {
           p.vz += (p.z / r) * cent * dt
         }
 
-        let mx = dx,
-          my = dy
-        if (p.id > 0) {
+        let { dx: mx, dy: my } = stick[p.id]
+        if (bot(p.id)) {
           // Bots chase nearest coin while staying safely away from the spinning rim!
           let best = coins[0],
             bestD = 9999
@@ -135,7 +130,7 @@ export const firildak: Factory = (rng, hard, fx) => {
           my = r > 98 ? -p.z : best.z - p.z
         }
         const n = Math.max(24, dist(mx, my))
-        const spd = p.id === 0 ? 158 : hard ? 132 : 112
+        const spd = !bot(p.id) ? 158 : hard ? 132 : 112
         if (p.dash <= 0) {
           const tvx = dist(mx, my) > 5 ? (mx / n) * spd : 0
           const tvz = dist(mx, my) > 5 ? (my / n) * spd : 0
@@ -157,12 +152,10 @@ export const firildak: Factory = (rng, hard, fx) => {
           if (coins[i].active && dist(coins[i].x - p.x, coins[i].z - p.z) < 28) {
             scores[p.id] += 2
             coins[i] = makeCoin()
-            if (p.id === 0) {
-              fx.sound('goal')
-              const at = view ? view.projectCarousel(p.x, p.z, 26) : { x: 195, y: 340 }
-              fx.burst(at.x, at.y, gold, 8)
-              fx.say(195, 290, 'ALTIN! +2', gold)
-            }
+            const at = view ? view.projectCarousel(p.x, p.z, 26) : { x: 195, y: 340 }
+            only(p.id).sound('goal')
+            only(p.id).burst(at.x, at.y, gold, 8)
+            only(p.id).say(195, 290, 'ALTIN! +2', gold)
           }
         }
 
@@ -173,18 +166,14 @@ export const firildak: Factory = (rng, hard, fx) => {
           p.respawn = 1.9
           if (p.lastHit >= 0 && p.lastHit !== p.id) {
             scores[p.lastHit] += 3
-            if (p.lastHit === 0) {
-              kos++
-              fx.sound('win')
-              fx.shake(5)
-              fx.say(195, 270, 'DIŞARI ATTIN! +3', gold)
-            }
+            kos[p.lastHit]++
+            only(p.lastHit).sound('win')
+            only(p.lastHit).shake(5)
+            only(p.lastHit).say(195, 270, 'DIŞARI ATTIN! +3', gold)
           }
-          if (p.id === 0) {
-            fx.sound('drop')
-            fx.shake(6)
-            fx.say(195, 280, 'SUYA DÜŞTÜN!', red)
-          }
+          only(p.id).sound('drop')
+          only(p.id).shake(6)
+          only(p.id).say(195, 280, 'SUYA DÜŞTÜN!', red)
         }
       }
 
@@ -205,9 +194,9 @@ export const firildak: Factory = (rng, hard, fx) => {
           b.vz += uz * powerA
           a.lastHit = b.id
           b.lastHit = a.id
-          if (a.id === 0 || b.id === 0) {
-            fx.sound('hit')
-            fx.shake(4)
+          for (const { id } of [a, b]) {
+            only(id).sound('hit')
+            only(id).shake(4)
           }
         }
       }
@@ -215,17 +204,18 @@ export const firildak: Factory = (rng, hard, fx) => {
     draw(c) {
       const top = Math.max(...scores)
       const leader = top > 0 ? scores.indexOf(top) : -1
-      view.drawCarousel(c, { time: t, wheelAngle, players, coins, leader })
+      view.drawCarousel(c, { time: t, wheelAngle, players, coins, leader, me })
 
-      const me = players[0]
-      if (!me.out) {
-        const tip = view.projectCarousel(me.x, me.z, 62)
+      const p = players[me]
+      const { dx, dy } = stick[me]
+      if (!p.out) {
+        const tip = view.projectCarousel(p.x, p.z, 62)
         pointer(c, tip.x, tip.y - 12)
       }
-      if (dist(dx, dy) > 4 && !me.out) {
+      if (dist(dx, dy) > 4 && !p.out) {
         const k = 42 / Math.max(42, dist(dx, dy))
-        oval(c, ax, ay, 40, 40, '#10182b88', 2, cream)
-        oval(c, ax + dx * k, ay + dy * k, 17, 17, gold, 3)
+        oval(c, stick[me].x, stick[me].y, 40, 40, '#10182b88', 2, cream)
+        oval(c, stick[me].x + dx * k, stick[me].y + dy * k, 17, 17, gold, 3)
       }
 
       box(c, 22, 74, 346, 44, ink, 14)
@@ -235,18 +225,33 @@ export const firildak: Factory = (rng, hard, fx) => {
       colors.forEach((_, i) => {
         const x = 53 + i * 95
         box(c, x - 40, 602, 80, 48, ink, 14, 3)
-        box(c, x - 40, 598, 80, 47, i ? cream : gold, 14, 3)
+        box(c, x - 40, 598, 80, 47, i === me ? gold : cream, 14, 3)
         face(c, i, x - 17, 623, 16)
         label(c, '' + scores[i], x + 17, 623, 21, ink, 0)
       })
+    },
+    snapshot: () => ({
+      n: pack(players, ['x', 'z', 'vx', 'vz']),
+      c: [t, wheelAngle, ...pack(players, ['dash', 'fall'])],
+      d: [spinDir, scores, kos, players.map((p) => p.out), coins],
+    }),
+    apply({ n, c, d }) {
+      unpack(players, ['x', 'z', 'vx', 'vz'], n)
+      ;[t, wheelAngle] = c
+      unpack(players, ['dash', 'fall'], c, 2)
+      spinDir = d[0] as number
+      refill(scores, d[1])
+      refill(kos, d[2])
+      players.forEach((p, i) => (p.out = (d[3] as boolean[])[i]))
+      refill(coins, d[4])
     },
     finish() {
       return {
         scores,
         unit: 'puan',
-        message: kos
-          ? 'Dönen çarkta ' + kos + ' rakibi suya atıp ' + scores[0] + ' puan aldın!'
-          : 'Fırıldakta dengeni koruyup ' + scores[0] + ' puan topladın.',
+        message: kos[me]
+          ? 'Dönen çarkta ' + kos[me] + ' rakibi suya atıp ' + scores[me] + ' puan aldın!'
+          : 'Fırıldakta dengeni koruyup ' + scores[me] + ' puan topladın.',
       }
     },
   }

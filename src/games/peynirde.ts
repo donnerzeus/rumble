@@ -1,9 +1,10 @@
-import { clamp, colors, dist, type Factory } from '../engine.ts'
+import { clamp, colors, dist, drag, drop, grab, pack, refill, solo, sticks, unpack, type Factory } from '../engine.ts'
 import { box, cream, face, gold, ink, label, oval, pointer, pop, red } from '../art.ts'
 import { view } from '../three/index.ts'
 
 // Inspired by Super Mario Party Jamboree's #1 S-Tier "Camera-Ready"!
-export const peynirde: Factory = (rng, hard, fx) => {
+export const peynirde: Factory = (rng, hard, fx, { me, seats, only } = solo(fx)) => {
+  const bot = (id: number) => seats[id] === 'bot'
   const rounds = 4,
     len = 3.5
   const players = colors.map((_, id) => ({
@@ -20,18 +21,15 @@ export const peynirde: Factory = (rng, hard, fx) => {
   let t = 0,
     round = -1,
     local = 0,
-    ax = 0,
-    ay = 0,
-    dx = 0,
-    dy = 0,
     frameX = 195,
     frameY = 345,
     pigeonX = 195,
     pigeonY = 345,
     hasPigeon = false,
     snapped = false,
-    flash = 0,
-    perfects = 0
+    flash = 0
+  const perfects = [0, 0, 0, 0]
+  const stick = sticks()
 
   const frameR = hard ? 72 : 84
 
@@ -56,7 +54,7 @@ export const peynirde: Factory = (rng, hard, fx) => {
     p.vy = (y / n) * 480
     p.dash = 0.18
     p.cool = 0.9
-    if (p.id === 0) fx.sound('jump')
+    only(p.id).sound('jump')
   }
 
   function snapPhoto() {
@@ -64,34 +62,29 @@ export const peynirde: Factory = (rng, hard, fx) => {
     flash = 1
     fx.sound('whistle')
     for (const p of players) {
+      const own = only(p.id)
       const d = dist(p.x - frameX, p.y - frameY)
       const bombed = hasPigeon && dist(p.x - pigeonX, p.y - pigeonY) < 40
       let gain = 0
       if (bombed) {
         scores[p.id] = Math.max(0, scores[p.id] - 1)
-        if (p.id === 0) {
-          fx.shake(6)
-          fx.sound('hit')
-          fx.say(195, 290, 'GÜVERCİN BOZDU! -1', red)
-        }
+        own.shake(6)
+        own.sound('hit')
+        own.say(195, 290, 'GÜVERCİN BOZDU! -1', red)
       } else if (d < frameR * 0.42) {
         gain = 4
-        if (p.id === 0) {
-          perfects++
-          fx.sound('goal')
-          fx.burst(195, 310, gold, 14)
-          fx.say(195, 280, 'KUSURSUZ POZ! +4', gold)
-        }
+        perfects[p.id]++
+        own.sound('goal')
+        own.burst(195, 310, gold, 14)
+        own.say(195, 280, 'KUSURSUZ POZ! +4', gold)
       } else if (d <= frameR) {
         gain = 2
-        if (p.id === 0) {
-          fx.sound('goal')
-          fx.burst(195, 310, '#79f26d', 8)
-          fx.say(195, 280, 'KAREDESİN! +2', cream)
-        }
-      } else if (p.id === 0) {
-        fx.sound('drop')
-        fx.say(195, 280, 'Kare dışındasın!', '#ff967d')
+        own.sound('goal')
+        own.burst(195, 310, '#79f26d', 8)
+        own.say(195, 280, 'KAREDESİN! +2', cream)
+      } else {
+        own.sound('drop')
+        own.say(195, 280, 'Kare dışındasın!', '#ff967d')
       }
       scores[p.id] += gain
     }
@@ -99,24 +92,22 @@ export const peynirde: Factory = (rng, hard, fx) => {
 
   return {
     duration: rounds * len,
-    press(x, y) {
-      ax = x
-      ay = y
-      dx = dy = 0
+    press(x, y, seat = me) {
+      grab(stick[seat], x, y)
     },
-    move(x, y) {
-      dx = x - ax
-      dy = y - ay
+    move(x, y, seat = me) {
+      drag(stick[seat], x, y)
     },
-    release(x, y) {
-      dash(players[0], x - ax, y - ay)
-      dx = dy = 0
+    release(x, y, seat = me) {
+      drag(stick[seat], x, y)
+      dash(players[seat], stick[seat].dx, stick[seat].dy)
+      drop(stick[seat])
     },
     update(dt, input) {
       t += dt
       local = t % len
       flash = Math.max(0, flash - dt * 2.6)
-      if (!input.down) dx = dy = 0
+      if (!input.down) drop(stick[me])
       if (Math.floor(t / len) > round && round < rounds - 1) nextRound()
       if (!snapped && local >= len - 0.65) snapPhoto()
 
@@ -130,9 +121,8 @@ export const peynirde: Factory = (rng, hard, fx) => {
           p.vy *= 0.8
           continue
         }
-        let mx = dx,
-          my = dy
-        if (p.id > 0) {
+        let { dx: mx, dy: my } = stick[p.id]
+        if (bot(p.id)) {
           mx = frameX - p.x
           my = frameY - p.y
           if (hasPigeon && dist(p.x - pigeonX, p.y - pigeonY) < 54) {
@@ -145,7 +135,7 @@ export const peynirde: Factory = (rng, hard, fx) => {
           }
         }
         const n = Math.max(22, dist(mx, my))
-        const spd = p.id === 0 ? 190 : hard ? 156 : 132
+        const spd = !bot(p.id) ? 190 : hard ? 156 : 132
         if (p.stun <= 0 && p.dash <= 0) {
           p.vx += ((dist(mx, my) > 5 ? (mx / n) * spd : 0) - p.vx) * dt * 9
           p.vy += ((dist(mx, my) > 5 ? (my / n) * spd : 0) - p.vy) * dt * 9
@@ -178,14 +168,14 @@ export const peynirde: Factory = (rng, hard, fx) => {
               b.stun = 0.35
               a.dash = 0
               fx.sound('hit')
-              if (a.id === 0 || b.id === 0) fx.shake(5)
+              for (const { id } of [a, b]) only(id).shake(5)
             } else if (b.dash > 0) {
               a.vx -= ux * 290
               a.vy -= uy * 290
               a.stun = 0.35
               b.dash = 0
               fx.sound('hit')
-              if (a.id === 0 || b.id === 0) fx.shake(5)
+              for (const { id } of [a, b]) only(id).shake(5)
             }
           }
         }
@@ -205,16 +195,18 @@ export const peynirde: Factory = (rng, hard, fx) => {
         hasPigeon,
         posing: snapped,
         leader,
+        me,
       })
 
-      const me = players[0]
-      const tip = view.projectPhoto(me.x, me.y, 64)
+      const p = players[me]
+      const { dx, dy } = stick[me]
+      const tip = view.projectPhoto(p.x, p.y, 64)
       pointer(c, clamp(tip.x, 22, 368), clamp(tip.y - 12, 105, 560))
 
       if (dist(dx, dy) > 4 && !snapped) {
         const k = 42 / Math.max(42, dist(dx, dy))
-        oval(c, ax, ay, 40, 40, '#10182b88', 2, cream)
-        oval(c, ax + dx * k, ay + dy * k, 17, 17, me.cool > 0 ? cream : gold, 3)
+        oval(c, stick[me].x, stick[me].y, 40, 40, '#10182b88', 2, cream)
+        oval(c, stick[me].x + dx * k, stick[me].y + dy * k, 17, 17, p.cool > 0 ? cream : gold, 3)
       }
 
       // Camera shutter flash + Polaroid snapshot freeze border!
@@ -246,18 +238,33 @@ export const peynirde: Factory = (rng, hard, fx) => {
       for (let i = 0; i < 4; i++) {
         const x = 53 + i * 95
         box(c, x - 40, 602, 80, 48, ink, 14, 3)
-        box(c, x - 40, 598, 80, 47, i ? cream : gold, 14, 3)
+        box(c, x - 40, 598, 80, 47, i === me ? gold : cream, 14, 3)
         face(c, i, x - 17, 623, 16)
         label(c, '' + scores[i], x + 17, 623, 21, ink, 0)
       }
+    },
+    snapshot: () => ({
+      n: pack(players, ['x', 'y', 'vx', 'vy']),
+      c: [t, local, flash, ...pack(players, ['dash', 'cool', 'stun'])],
+      d: [[round, frameX, frameY, pigeonX, pigeonY], hasPigeon, snapped, scores, perfects],
+    }),
+    apply({ n, c, d }) {
+      unpack(players, ['x', 'y', 'vx', 'vy'], n)
+      ;[t, local, flash] = c
+      unpack(players, ['dash', 'cool', 'stun'], c, 3)
+      ;[round, frameX, frameY, pigeonX, pigeonY] = d[0] as number[]
+      hasPigeon = d[1] as boolean
+      snapped = d[2] as boolean
+      refill(scores, d[3])
+      refill(perfects, d[4])
     },
     finish() {
       return {
         scores,
         unit: 'puan',
-        message: perfects
-          ? perfects + ' kez tam merkezde kusursuz poz verdin!'
-          : 'Galata Meydanı’nda ' + scores[0] + ' puan topladın.',
+        message: perfects[me]
+          ? perfects[me] + ' kez tam merkezde kusursuz poz verdin!'
+          : 'Galata Meydanı’nda ' + scores[me] + ' puan topladın.',
       }
     },
   }

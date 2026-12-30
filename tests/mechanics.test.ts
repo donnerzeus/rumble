@@ -30,8 +30,8 @@ function play(scene: Match, move?: (t: number, i: Input) => void) {
   }
   return scene.finish()
 }
-test('İki zorlukta da 24 oyunun skorları sonlu ve aynı girdilerde tekrarlanabilir', () => {
-  fc.assert(
+test('İki zorlukta da 24 oyunun skorları sonlu ve aynı girdilerde tekrarlanabilir', async () => {
+  await fc.assert(
     fc.property(fc.integer(), fc.boolean(), (seed, hard) => {
       for (const g of games) {
         const replay = () => {
@@ -61,8 +61,8 @@ test('Hareketsiz oyuncu 60 farklı düzenin hiçbirinde tek başına birinci olm
     }
   }
 })
-test('Falso uç noktayı değiştirmez, eğri iki yönde de çalışır', () => {
-  fc.assert(
+test('Falso uç noktayı değiştirmez, eğri iki yönde de çalışır', async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 50, max: 340 }), fc.integer({ min: -96, max: 96 }), (x, bend) => {
       const s = { x, curve: bend, speed: 0.65 }
       assert.equal(curve(s, 0), 195)
@@ -71,8 +71,8 @@ test('Falso uç noktayı değiştirmez, eğri iki yönde de çalışır', () => 
     }),
   )
 })
-test('Tepside kuvvetler dengedeyken çay dökülmez, kontrol ters yöndeyken azalır', () => {
-  fc.assert(
+test('Tepside kuvvetler dengedeyken çay dökülmez, kontrol ters yöndeyken azalır', async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: 60, max: 100 }), (pct) => {
       const ok = { pos: 0, v: 0, fill: 1 },
         bad = { ...ok }
@@ -85,8 +85,8 @@ test('Tepside kuvvetler dengedeyken çay dökülmez, kontrol ters yöndeyken aza
     }),
   )
 })
-test('Atlama mesafesi dolumla artar ve sınırı aşmaz', () => {
-  fc.assert(
+test('Atlama mesafesi dolumla artar ve sınırı aşmaz', async () => {
+  await fc.assert(
     fc.property(fc.nat(2000), fc.nat(2000), (a, b) => {
       const l = leap(a / 1000),
         h = leap((a + b) / 1000)

@@ -16,6 +16,8 @@ export default [
         innerWidth: 'readonly',
         innerHeight: 'readonly',
         process: 'readonly',
+        fetch: 'readonly',
+        setTimeout: 'readonly',
       },
     },
   },

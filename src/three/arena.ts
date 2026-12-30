@@ -68,7 +68,7 @@ function createArena() {
     const actor = athlete(i)
     const shade = new Mesh(new PlaneGeometry(66, 54), mat)
     shade.rotation.x = -Math.PI / 2
-    const foot = circle(i ? col : ink, i ? 22 : 27, i ? 2.6 : 5)
+    const foot = circle(col, 22, 2.6)
     const splash = circle('#e8ffff', 34, 6)
     splash.visible = false
     const drops = Array.from({ length: 6 }, () => {
@@ -86,8 +86,9 @@ function createArena() {
     stage.add(actor.body, shade, foot, splash, aura)
     return { ...actor, shade, foot, splash, drops, aura, crown }
   })
+  const mine = circle(ink, 27, 5)
   const meter = circle(gold, 25.6, 2.6)
-  stage.add(meter)
+  stage.add(mine, meter)
   const ripples = colors.map(() => {
     const wave = circle('#e1ffff', 1, 0.035)
     stage.add(wave)
@@ -101,7 +102,8 @@ function createArena() {
     r: number,
     tx: number,
     ty: number,
-    leader = -1,
+    leader: number,
+    me: number,
   ) {
     const still = reduced.matches
     const time = still ? 0 : t
@@ -125,7 +127,7 @@ function createArena() {
       const { body, pose, foot, shade, splash, drops, aura, crown } = cast[p.id]
       const speed = clamp(dist(p.vx, p.vy) / 110, 0, 1),
         lean = clamp(p.vx / 120, -1, 1)
-      const charge = p.id && !p.air ? clamp(1 - (p.next - t) / 0.32, 0, 1) : 0
+      const charge = p.id !== me && !p.air ? clamp(1 - (p.next - t) / 0.32, 0, 1) : 0
       const dash = clamp(p.dash / 0.19, 0, 1)
       const stun = clamp(p.stun / 0.34, 0, 1)
       const dive = clamp((1.65 - p.air) / 0.38, 0, 1),
@@ -146,7 +148,8 @@ function createArena() {
       }
       if (p.air) body.rotation.z += Math.sin(dive * Math.PI) * 1.8
       shade.position.set(x + 4, 0.4, z - 4)
-      shade.visible = foot.visible = !p.air
+      shade.visible = !p.air
+      foot.visible = !p.air && p.id !== me
       foot.position.set(x, 1, z)
       aura.visible = !p.air && (dash > 0.05 || charge > 0.2)
       if (aura.visible) {
@@ -168,8 +171,9 @@ function createArena() {
       } else {
         for (const d of drops) d.visible = false
       }
-      if (!p.id) {
-        meter.visible = !p.air
+      if (p.id === me) {
+        mine.visible = meter.visible = !p.air
+        mine.position.set(x, 1, z)
         meter.position.set(x, 1.1, z)
         meter.rotation.z = Math.PI / 2
         meter.geometry.setDrawRange(0, Math.floor(80 * clamp(1 - p.cool / 1.04, 0, 1)) * 6)
@@ -178,7 +182,7 @@ function createArena() {
     render(c, scene, camera)
     for (const p of ps) {
       const { position: b } = cast[p.id].body
-      if (!p.id) {
+      if (p.id === me) {
         const tip = screen(b.x, b.y + 43, b.z)
         pointer(c, clamp(tip.x, 20, W - 20), Math.max(105, tip.y - 31 - Math.sin(time * 6) * 2))
       } else if (!p.air && p.next - t < 0.32) {
@@ -216,10 +220,11 @@ export function drawArena(
   r: number,
   tx: number,
   ty: number,
-  leader = -1,
+  leader: number,
+  me: number,
 ) {
   arena ??= createArena()
-  arena.draw(c, ps, waves, t, r, tx, ty, leader)
+  arena.draw(c, ps, waves, t, r, tx, ty, leader, me)
 }
 export function impact(x: number, y: number, h = 20) {
   return screen(x - half, h, y - center)

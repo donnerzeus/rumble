@@ -77,6 +77,7 @@ export type RowView = {
   racers: RowRacer[]
   targetDist: number
   leader: number
+  me: number
 }
 
 function createRowing() {
@@ -137,7 +138,7 @@ function createRowing() {
   return (c: C, v: RowView) => {
     const still = reduced.matches
     const t = still ? 0 : v.time
-    const camDist = v.racers[0].dist
+    const camDist = v.racers[v.me].dist
     uTime.value = t
     uScroll.value = camDist * 2.4
 

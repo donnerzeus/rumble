@@ -1,21 +1,19 @@
-import { clamp, dist, colors, names, type Factory } from '../engine.ts'
+import { clamp, dist, colors, drag, drop, grab, pack, refill, solo, sticks, unpack, type Factory } from '../engine.ts'
 import { cream, ink, gold, oval, box, label, pop, face, poly } from '../art.ts'
 import { view } from '../three/index.ts'
 
 const cx = 195,
   cy = 337
-export const duba: Factory = (rng, hard, fx) => {
+export const duba: Factory = (rng, hard, fx, { me, seats, names, only } = solo(fx)) => {
+  const bot = (id: number) => seats[id] === 'bot'
+  const stick = sticks()
   let t = 0,
-    ax = 0,
-    ay = 0,
-    dx = 0,
-    dy = 0,
     tx = 0,
     ty = 0,
     radius = 164,
     shrunk = false
-  let waveCount = 0
-  const waves: { x: number; y: number; r: number; hits: Set<number>; id: number }[] = []
+  const waveCount = [0, 0, 0, 0]
+  const waves: { x: number; y: number; r: number; born: number; hits: Set<number>; id: number }[] = []
   const ps = colors.map((_, i) => ({
     id: i,
     x: cx + Math.sin(i * 1.57) * 93,
@@ -25,7 +23,7 @@ export const duba: Factory = (rng, hard, fx) => {
     stun: 0,
     air: 0,
     dash: 0,
-    cool: i ? 0.8 + rng() : 0,
+    cool: bot(i) ? 0.8 + rng() : 0,
     next: 1.1 + rng() * 1.4,
     aimX: 0,
     aimY: 0,
@@ -54,31 +52,29 @@ export const duba: Factory = (rng, hard, fx) => {
     p.cool = 1.04
     p.dash = 0.19
     burst(p.x, p.y, cream, 6)
-    if (!p.id) fx.sound('jump')
+    only(p.id).sound('jump')
   }
   function wave(p: (typeof ps)[number]) {
     if (p.waved) return
     p.waved = true
-    if (!p.id) waveCount++
-    waves.push({ x: p.x, y: p.y, r: 0, hits: new Set(), id: p.id })
+    waveCount[p.id]++
+    waves.push({ x: p.x, y: p.y, r: 0, born: t, hits: new Set(), id: p.id })
     fx.sound('drop')
-    if (!p.id) fx.say(195, 494, 'Dalga geliyor!')
+    only(p.id).say(195, 494, 'Dalga geliyor!')
   }
   return {
     duration: 14,
-    press(x, y) {
-      ax = x
-      ay = y
-      dx = dy = 0
-      if (ps[0].air) wave(ps[0])
+    press(x, y, seat = me) {
+      grab(stick[seat], x, y)
+      if (ps[seat].air) wave(ps[seat])
     },
-    move(x, y) {
-      dx = x - ax
-      dy = y - ay
+    move(x, y, seat = me) {
+      drag(stick[seat], x, y)
     },
-    release(x, y) {
-      dash(ps[0], x - ax, y - ay)
-      dx = dy = 0
+    release(x, y, seat = me) {
+      drag(stick[seat], x, y)
+      dash(ps[seat], stick[seat].dx, stick[seat].dy)
+      drop(stick[seat])
     },
     update(dt, input) {
       t += dt
@@ -88,7 +84,7 @@ export const duba: Factory = (rng, hard, fx) => {
         fx.sound('step')
       }
       radius = 164 - (hard ? 43 : 26) * clamp((t - 6) / 7, 0, 1)
-      if (!input.down) dx = dy = 0
+      if (!input.down) drop(stick[me])
       const live = ps.filter((p) => !p.air)
       tx += (live.reduce((a, p) => a + p.x - cx, 0) / 310 - tx) * dt * 4
       ty += (live.reduce((a, p) => a + p.y - cy, 0) / 310 - ty) * dt * 4
@@ -98,7 +94,7 @@ export const duba: Factory = (rng, hard, fx) => {
         p.stun -= dt
         if (p.air) {
           p.air = Math.max(0, p.air - dt)
-          if (p.id && p.air < 0.95) wave(p)
+          if (bot(p.id) && p.air < 0.95) wave(p)
           if (!p.air) {
             p.x = cx + (p.x - cx) * 0.27
             p.y = cy + (p.y - cy) * 0.27
@@ -112,9 +108,9 @@ export const duba: Factory = (rng, hard, fx) => {
           continue
         }
         p.alive += dt
-        let mx = dx,
-          my = dy
-        if (p.id) {
+        let { dx: mx, dy: my } = stick[p.id]
+        if (!bot(p.id)) p.next = t + 0.8
+        else {
           const target = live
             .filter((b) => b !== p)
             .sort((a, b) => dist(p.x - a.x, p.y - a.y) - dist(p.x - b.x, p.y - b.y))[0]
@@ -133,7 +129,7 @@ export const duba: Factory = (rng, hard, fx) => {
           }
         }
         const norm = Math.max(25, dist(mx, my)),
-          accel = p.id ? (hard ? 506 : 392) : 700
+          accel = bot(p.id) ? (hard ? 506 : 392) : 700
         if (p.stun <= 0 && p.dash <= 0) {
           p.vx += ((accel * mx) / norm) * dt
           p.vy += ((accel * my) / norm) * dt
@@ -211,8 +207,9 @@ export const duba: Factory = (rng, hard, fx) => {
       const scores = ps.map(score)
       const top = Math.max(...scores)
       const leader = top > 0 ? scores.indexOf(top) : -1
-      view.drawArena(c, ps, waves, t, radius, tx, ty, leader)
-      const p = ps[0]
+      view.drawArena(c, ps, waves, t, radius, tx, ty, leader, me)
+      const p = ps[me]
+      const { dx, dy } = stick[me]
       if (dist(dx, dy) > 4 && !p.air) {
         // Bold projected shoulder-tackle aim arrow on the deck
         const n = dist(dx, dy)
@@ -231,8 +228,8 @@ export const duba: Factory = (rng, hard, fx) => {
         )
         c.restore()
         const k = 43 / Math.max(43, n)
-        oval(c, ax, ay, 41, 41, '#10182b80', 2, cream)
-        oval(c, ax + dx * k, ay + dy * k, 18, 18, p.cool > 0 ? cream : gold, 3)
+        oval(c, stick[me].x, stick[me].y, 41, 41, '#10182b80', 2, cream)
+        oval(c, stick[me].x + dx * k, stick[me].y + dy * k, 18, 18, p.cool > 0 ? cream : gold, 3)
       }
       pop(
         c,
@@ -253,18 +250,53 @@ export const duba: Factory = (rng, hard, fx) => {
       for (const q of ps) {
         const x = 53 + q.id * 95
         box(c, x - 40, 592, 80, 50, ink, 14, 3)
-        box(c, x - 40, 588, 80, 49, q.id ? cream : gold, 14, 3)
+        box(c, x - 40, 588, 80, 49, q.id === me ? gold : cream, 14, 3)
         face(c, q.id, x - 17, 615, 16)
         label(c, '' + score(q), x + 17, 614, 21, ink, 0)
       }
+    },
+    snapshot: () => ({
+      n: [radius, ...pack(ps, ['x', 'y', 'vx', 'vy'])],
+      c: [t, tx, ty, ...pack(ps, ['air', 'dash', 'stun', 'cool', 'alive']), ...ps.map((p) => p.next - t)],
+      d: [
+        pack(ps, ['hits', 'aimX', 'aimY']),
+        ps.map((p) => p.waved),
+        waveCount,
+        waves.map((w) => [w.x, w.y, w.born, w.id]),
+      ],
+    }),
+    apply({ n, c, d }) {
+      radius = n[0]
+      unpack(ps, ['x', 'y', 'vx', 'vy'], n, 1)
+      ;[t, tx, ty] = c
+      const rest = unpack(ps, ['air', 'dash', 'stun', 'cool', 'alive'], c, 3)
+      unpack(ps, ['hits', 'aimX', 'aimY'], d[0] as number[])
+      ps.forEach((p, i) => {
+        p.next = t + c[rest + i]
+        p.waved = (d[1] as boolean[])[i]
+      })
+      refill(waveCount, d[2])
+      refill(
+        waves,
+        (d[3] as number[][]).map(([x, y, born, id]) => ({
+          x,
+          y,
+          born,
+          id,
+          r: Math.max(0, t - born) * 365,
+          hits: new Set(),
+        })),
+      )
     },
     finish() {
       return {
         scores: ps.map(score),
         unit: 'puan',
-        message: ps[0].hits
-          ? ps[0].hits + ' kez rakip düşürdün!' + (waveCount ? ' ' + waveCount + ' dalga gönderdin.' : '')
-          : 'Dubada ' + Math.floor(ps[0].alive) + ' saniye kaldın.',
+        message: ps[me].hits
+          ? ps[me].hits +
+            ' kez rakip düşürdün!' +
+            (waveCount[me] ? ' ' + waveCount[me] + ' dalga gönderdin.' : '')
+          : 'Dubada ' + Math.floor(ps[me].alive) + ' saniye kaldın.',
       }
     },
   }

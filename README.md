@@ -1,6 +1,6 @@
 # Rumble · Mahalle Kupası
 
-Dikey ekrana göre tasarlanmış tek oyunculu parti oyunu prototipi. Kırmızı bandanalı Kedi ile üç bota karşı yarış. Kupa modunda her oyun bir kez gelir. Oyun Seç menüsünde normal ve zor seviyeleri ayrı ayrı oynayabilirsin.
+Dikey ekrana göre tasarlanmış parti oyunu. Tek başına kırmızı bandanalı Kedi ile üç bota karşı ya da Arkadaşlarla Oyna ile en fazla dört kişi yarış. Kupa modunda her oyun bir kez gelir. Oyun Seç menüsünde normal ve zor seviyeleri ayrı ayrı oynayabilirsin.
 
 ## 3B sahneler
 
@@ -50,9 +50,31 @@ npm run dev
 
 Normal derleme için `npm run build`, tek dosya için `npm run offline` çalıştırılır. Telefonla aynı ağdaki bilgisayardan derlenmiş sürümü sunmak için `npm run preview -- --host <yerel-IP> --port 4173` kullanılabilir. Masaüstündeki Telefonda Aç düğmesi bu adresi kodlar. Yerel HTTP üzerinden dokunmatik kontroller çalışır. Sensör seçeneği güvenli bağlam gerektirir.
 
-QR her cihazda bağımsız bir oyun açar. Bu aşamada oda, sunucu ve gerçek zamanlı çok oyunculu eşitleme yoktur.
+Ana menüdeki Telefonda Aç QR'ı her cihazda bağımsız bir oyun açar. Oda lobisindeki QR ise arkadaşları aynı odaya alır.
 
-`main` dalına her gönderim GitHub Actions ile GitHub Pages üzerinde yayınlanır.
+## Çok oyunculu
+
+Oda sunucusu [`server/`](server/README.md) klasöründedir ve yalnızca mesaj aktarır. Yerelde `cd server && npx wrangler dev`, ardından `npm run dev` çalıştırılır; Vite `/api` ve `/ws` isteklerini 8787 portuna yönlendirir.
+
+- **Karşı karşıya** (Duba Kavgası, Halat Çekme, Sandal Yarışı, Çaydanlık Bomba!, Fırıldak Döner!, Sıcak Taş!, Peynir De!): maçı oda sahibinin telefonu yürütür, saniyede 20 anlık görüntü yollar. Diğerleri dokunuşlarını gönderir ve iki görüntünün arasını doldurarak çizer.
+- **Yan yana** (diğer 17 oyun): herkes aynı tohumla aynı anda kendi cihazında oynar, oda sahibi puanları birleştirir.
+
+Bir oyunu karşı karşıya yapmak için `Match` üzerinde `snapshot` ve `apply` yazılır, dokunuşlar koltuk numarasıyla işlenir ve `src/games.ts` içinde `live: true` verilir. Oda sahibi düşerse tur iptal olur, oda sıradaki oyuncuyla sürer.
+
+| Dosya | Görev |
+|---|---|
+| `src/net.ts` | Bağlantı, yeniden bağlanma, ortak saat, mesaj tipleri |
+| `src/round.ts` | Yerel, oda sahibi ve misafir maç sürücüleri |
+| `src/lobby.ts` | Oda ekranları |
+
+## Yayınlama
+
+```sh
+npm run build
+npx gh-pages -d dist -b yayin
+```
+
+Cloudflare'deki `rumble` Worker'ı `yayin` dalını sunar. Sunucu değişirse `server/` içinde `npx wrangler deploy` çalıştırılır.
 
 ## Doğrulama
 
@@ -64,7 +86,10 @@ npm run offline
 npm run test:three
 npm run test:e2e
 npm run test:offline
+npm run test:rooms
 ```
+
+`test:rooms` kendi oda sunucusunu açar ve 2–5 tarayıcıyla beş senaryo dener. Canlı adres için: `node tests/rooms.mjs https://donnerzeus.com/rumble/`
 
 Tarayıcı testleri yerel Chrome ve Playwright kullanır. 3B testinde kamera ve kontrol katmanlarının hizası, şuttan önce topun görünürlüğü ve rövanşta aynı WebGL bağlamının kullanılması denetlenir. Kare hızı ölçümü testi çalıştıran bilgisayara aittir. Kupa testinde dokunmalar CDP üzerinden gönderilir. Pazar siparişleri, denge göstergesi, top ve bariyerler ekrandaki piksellerden okunur. Sonuçlar ve ekran görüntüleri test-results altında incelenebilir. Yerel ağ sunucusu açıkken QR kontrolü için `npm run test:qr -- http://<yerel-IP>:4173/` çalıştırılır.
 

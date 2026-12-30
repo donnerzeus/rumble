@@ -64,6 +64,7 @@ export type HotStonesView = {
   players: HotPlayer[]
   beamAngle: number
   leader: number
+  me: number
 }
 
 const camera = new PerspectiveCamera(41, W / H, 10, 2200)
@@ -154,7 +155,7 @@ function createHotStones() {
     actor.body.add(crown)
     const shade = new Mesh(new PlaneGeometry(48, 40), shadowMat)
     shade.rotation.x = -Math.PI / 2
-    const ring = new Mesh(new RingGeometry(18, 23, 28), new MeshBasicMaterial({ color: id ? col : gold }))
+    const ring = new Mesh(new RingGeometry(18, 23, 28), new MeshBasicMaterial({ color: col }))
     ring.rotation.x = -Math.PI / 2
     scene.add(actor.body, shade, ring)
     return { ...actor, shade, ring, crown }
@@ -206,6 +207,7 @@ function createHotStones() {
       a.shade.visible = a.ring.visible = p.air <= 0
       a.shade.position.set(x + 3, 4.4, z - 3)
       a.ring.position.set(x, 4.8, z)
+      a.ring.material.color.set(p.id === v.me ? gold : colors[p.id])
     }
 
     render(c, scene, camera)

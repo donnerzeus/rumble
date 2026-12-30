@@ -29,6 +29,8 @@ export type Game = {
   name: string
   category: string
   three?: boolean
+  /** Friends share one match, simulated by the host. Other games run side by side with the same seed. */
+  live?: boolean
   instruction: string
   tip: string
   create: Factory
@@ -36,6 +38,7 @@ export type Game = {
 export const games: Game[] = [
   {
     id: 'duba',
+    live: true,
     three: true,
     name: 'Duba Kavgası',
     category: 'Hayatta kalma',
@@ -117,6 +120,7 @@ export const games: Game[] = [
   },
   {
     id: 'sicaktas',
+    live: true,
     three: true,
     name: 'Sıcak Taş!',
     category: 'Hayatta kalma',
@@ -126,6 +130,7 @@ export const games: Game[] = [
   },
   {
     id: 'peynirde',
+    live: true,
     three: true,
     name: 'Peynir De!',
     category: 'Poz kavgası',
@@ -180,6 +185,7 @@ export const games: Game[] = [
   },
   {
     id: 'halat',
+    live: true,
     three: true,
     name: 'Halat Çekme',
     category: '2’ye 2',
@@ -207,6 +213,7 @@ export const games: Game[] = [
   },
   {
     id: 'caydanlik',
+    live: true,
     three: true,
     name: 'Çaydanlık Bomba!',
     category: 'Sıcak patates',
@@ -216,6 +223,7 @@ export const games: Game[] = [
   },
   {
     id: 'sandal',
+    live: true,
     three: true,
     name: 'Sandal Yarışı',
     category: 'Yarış',
@@ -234,6 +242,7 @@ export const games: Game[] = [
   },
   {
     id: 'firildak',
+    live: true,
     three: true,
     name: 'Fırıldak Döner!',
     category: 'Hayatta kalma',

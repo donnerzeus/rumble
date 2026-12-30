@@ -5,3 +5,4 @@ output/
 test-results/
 .playwright-mcp/
 .DS_Store
+.wrangler/

@@ -18,17 +18,61 @@ export type FX = {
   sound: (event: Tone) => void
   shake: (amount: number) => void
 }
+/**
+ * Everything a client needs to draw one moment of a live match.
+ * n: positions and speeds, blended between two snapshots. c: clocks in seconds or 0..1, blended unless they reset.
+ * d: discrete values, copied as they are.
+ */
+export type Snapshot = { n: number[]; c: number[]; d: unknown[] }
+/** Seat defaults to `me`. `at` is the match time the player was looking at when they touched the screen. */
+type Touch = (x: number, y: number, seat?: number, at?: number) => void
 export type Match = {
   duration: number
   update: (dt: number, input: Input) => void
   draw: (c: CanvasRenderingContext2D) => void
-  press?: (x: number, y: number) => void
-  move?: (x: number, y: number) => void
-  release?: (x: number, y: number) => void
+  press?: Touch
+  move?: Touch
+  release?: Touch
+  snapshot?: () => Snapshot
+  apply?: (s: Snapshot) => void
   finish: () => { scores: number[]; message: string; unit: string; teams?: boolean }
   done?: () => boolean
 }
-export type Factory = (rng: () => number, hard: boolean, fx: FX) => Match
+export type Seat = 'local' | 'remote' | 'bot'
+/** `seats` may change during a match: a player who drops out is played by a bot until they return. */
+export type Opts = { me: number; seats: Seat[]; names: string[]; only: (seat: number) => FX }
+export type Factory = (rng: () => number, hard: boolean, fx: FX, opts?: Opts) => Match
+export const mute: FX = { burst() {}, say() {}, sound() {}, shake() {} }
+export const solo = (fx: FX): Opts => ({
+  me: 0,
+  seats: ['local', 'bot', 'bot', 'bot'],
+  names,
+  only: (seat) => (seat === 0 ? fx : mute),
+})
+export type Stick = { x: number; y: number; dx: number; dy: number }
+export const sticks = (): Stick[] => colors.map(() => ({ x: 0, y: 0, dx: 0, dy: 0 }))
+export function grab(s: Stick, x: number, y: number) {
+  s.x = x
+  s.y = y
+  drop(s)
+}
+export function drag(s: Stick, x: number, y: number) {
+  s.dx = x - s.x
+  s.dy = y - s.y
+}
+export function drop(s: Stick) {
+  s.dx = s.dy = 0
+}
+export function pack<K extends string>(list: Record<K, number>[], keys: K[]) {
+  return list.flatMap((item) => keys.map((k) => item[k]))
+}
+export function unpack<K extends string>(list: Record<K, number>[], keys: K[], values: number[], from = 0) {
+  for (const item of list) for (const k of keys) item[k] = values[from++] as (typeof item)[K]
+  return from
+}
+export function refill<T>(list: T[], values: unknown) {
+  list.splice(0, list.length, ...(values as T[]))
+}
 export function awards(scores: number[], teams = false) {
   const best = Math.max(...scores)
   return scores.map((score) => (score === best && best > 0 ? (teams ? 4 : 2) : score > 0 && !teams ? 1 : 0))

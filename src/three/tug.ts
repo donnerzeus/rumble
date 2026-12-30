@@ -50,6 +50,8 @@ export type TugView = {
   time: number
   ropeZ: number // -100 (rivals win) .. +100 (our team wins!)
   pullBurst: number
+  rivalBurst: number
+  flip: boolean // The viewer plays for Frog & Bunny, so that pair stands at the front
   surgeNow: boolean
 }
 
@@ -126,19 +128,21 @@ function createTug() {
 
     // Position the 4 tuggers firmly gripping the rope on either side of the fountain!
     const offsets: [number, number, number][] = [
-      [14, 92, Math.PI], // Cat (0) front of our team
-      [-14, 148, Math.PI], // Seagull (1) anchor of our team
-      [-14, -92, 0], // Frog (2) front of rival team
-      [14, -148, 0], // Bunny (3) anchor of rival team
+      [14, 92, Math.PI], // front of our team
+      [-14, 148, Math.PI], // anchor of our team
+      [-14, -92, 0], // front of rival team
+      [14, -148, 0], // anchor of rival team
     ]
+    const effort = Math.max(v.pullBurst, v.rivalBurst)
     cast.forEach((a, id) => {
-      const [ox, oz, yaw] = offsets[id]
+      const slot = v.flip ? (id + 2) % 4 : id
+      const [ox, oz, yaw] = offsets[slot]
       const z = oz + shift
       const inWater = Math.abs(z) < 58
-      const lean = id < 2 ? -0.26 - v.pullBurst * 0.25 : 0.26
+      const lean = slot < 2 ? -0.26 - v.pullBurst * 0.25 : 0.26 + v.rivalBurst * 0.25
       a.body.position.set(ox, inWater ? -6 : 2, z)
       a.body.rotation.set(lean, yaw, 0)
-      a.pose(t, 0.75 + v.pullBurst * 0.3, 0, 0, clamp(v.pullBurst, 0, 1), inWater ? 0.9 : 0, 0)
+      a.pose(t, 0.75 + effort * 0.3, 0, 0, clamp(effort, 0, 1), inWater ? 0.9 : 0, 0)
       a.shade.position.set(ox + 2, 0.8, z - 2)
       a.shade.visible = !inWater
     })

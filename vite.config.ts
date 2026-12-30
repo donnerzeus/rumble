@@ -1,6 +1,9 @@
 import { defineConfig } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 
+// Rooms need the worker: `npx wrangler dev` in server/
+const proxy = { '/api': 'http://localhost:8787', '/ws': { target: 'ws://localhost:8787', ws: true } }
+
 export default defineConfig(({ mode }) =>
   mode === 'offline'
     ? {
@@ -9,6 +12,8 @@ export default defineConfig(({ mode }) =>
       }
     : {
         base: './',
+        server: { proxy },
+        preview: { proxy },
         build: {
           rolldownOptions: {
             output: {

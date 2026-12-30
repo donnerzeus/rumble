@@ -32,7 +32,7 @@ try {
     [1440, 900],
   ]) {
     await page.setViewportSize({ width, height })
-    for (const target of ['cup', 'pick', 'sound', 'help']) {
+    for (const target of ['cup', 'friends', 'pick', 'sound', 'help']) {
       const b = await page.locator('[data-do="' + target + '"]').boundingBox()
       assert.ok(
         b.x >= 0 &&

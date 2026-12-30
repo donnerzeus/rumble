@@ -974,3 +974,177 @@ p {
     height: 48px;
   }
 }
+.notice {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  translate: -50% 0;
+  z-index: 9;
+  width: max-content;
+  max-width: 92vw;
+  padding: 9px 16px;
+  border-radius: 14px;
+  border: 2.5px solid var(--paper);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+.notice:empty {
+  display: none;
+}
+.friends,
+.lobby {
+  gap: 12px;
+}
+.field {
+  display: grid;
+  gap: 5px;
+  text-align: left;
+  font-size: 15px;
+}
+input {
+  width: 100%;
+  min-width: 0;
+  height: 52px;
+  padding: 0 14px;
+  border: 3px solid var(--ink);
+  border-radius: 15px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: 20px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+input:focus-visible {
+  outline: 4px solid #3099ff;
+  outline-offset: 1px;
+}
+input::placeholder {
+  color: #66717c;
+}
+.join {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+}
+.join input {
+  text-transform: uppercase;
+  letter-spacing: 4px;
+}
+.join input::placeholder {
+  letter-spacing: 4px;
+}
+.panel .join .btn {
+  height: 52px;
+  padding: 0 18px;
+}
+.or {
+  font-size: 14px;
+}
+.problem {
+  color: #b2261e;
+  font-size: 15px;
+}
+.problem:empty {
+  display: none;
+}
+.btn:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+.room-code {
+  letter-spacing: 3px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.lobby .code svg {
+  width: min(168px, 22dvh);
+}
+.seats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.seat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 2px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: white;
+  font-size: 17px;
+}
+.seat.me {
+  background: #ffe677;
+}
+.seat.empty {
+  background: none;
+  border-style: dashed;
+}
+.seat canvas {
+  width: 38px;
+  height: 38px;
+}
+.seat span {
+  margin-left: auto;
+  font-size: 14px;
+}
+.kick {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+}
+.waiting {
+  padding: 10px;
+}
+.crew {
+  font-size: 14px;
+}
+.tile .live {
+  position: absolute;
+  left: 6px;
+  bottom: 44px;
+  padding: 2px 8px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 1000;
+  color: var(--ink);
+  background: #89d62d;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+}
+.settling button {
+  animation: unlock 0.9s both;
+}
+@keyframes unlock {
+  from,
+  85% {
+    opacity: 0.35;
+  }
+}
+.actions .btn span {
+  white-space: nowrap;
+}
+@media (max-width: 380px) {
+  .actions .btn:not(.main) {
+    width: 100%;
+    font-size: 18px;
+  }
+}
+.friends h2 {
+  margin: 8px 44px 0;
+}
+@media (max-width: 380px) {
+  .friends h2 {
+    font-size: 21px;
+  }
+}
