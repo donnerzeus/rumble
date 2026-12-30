@@ -1148,3 +1148,10 @@ input::placeholder {
     font-size: 21px;
   }
 }
+.lobby .level {
+  width: 100%;
+}
+.lobby .level button {
+  width: auto;
+  flex: 1;
+}

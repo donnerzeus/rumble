@@ -251,10 +251,10 @@ async function cup() {
   await Promise.all(all.map((p, i) => play(p, i)))
   const rows = await sameResult([...all], 'Kupa 1. tur')
   await watcher.see('.scores .score')
-  assert.equal(rows.filter((r) => r[2] === '+2').length >= 1, true)
+  assert.ok(['+2', '+4'].includes(rows[0][2]) || rows.every((r) => r[2] === '+0'))
   await host.shot('kupa-sonuc')
   await host.tap('next')
-  await Promise.all(all.map((p) => p.page.locator('.hud', { hasText: 'TUR 2 / 24' }).waitFor()))
+  await Promise.all(all.map((p) => p.page.locator('.hud', { hasText: 'TUR 2 / 6' }).waitFor()))
   await guests[0].shot('kupa-tanitim')
   await host.tap('exit')
   await host.tap('lobby')
@@ -264,11 +264,33 @@ async function cup() {
   await guests[2].see('[data-do=friends]')
   await host.page.waitForFunction(() => document.querySelectorAll('.seat:not(.empty)').length === 3)
 }
+/** A whole short cup through to the podium. Takes minutes, so it only runs when asked for: ONLY=whole */
+async function whole() {
+  const host = await create('Ayla')
+  const guest = await joinLink('Kaan', host.code)
+  const all = [host, guest]
+  const sum = new Map()
+  await host.tap('cup')
+  for (let i = 1; i <= 6; i++) {
+    await Promise.all(all.map((p) => p.page.locator('.hud', { hasText: `TUR ${i} / 6` }).waitFor()))
+    const title = await host.page.locator('.intro h2').innerText()
+    await start(host, all)
+    await Promise.all(all.map((p, k) => play(p, k)))
+    for (const [n, , stars] of await sameResult(all, i + ' ' + title)) sum.set(n, (sum.get(n) ?? 0) + Number(stars))
+    await host.tap('next')
+  }
+  await Promise.all(all.map((p) => p.see('.podium .score')))
+  const finals = await Promise.all(all.map((p) => p.rows()))
+  assert.deepEqual(finals[0], finals[1])
+  for (const [n, total] of finals[0]) assert.equal(parseInt(total), sum.get(n), n)
+  await guest.shot('kursu')
+  console.log('Kürsü', JSON.stringify(finals[0]))
+}
 try {
   const chosen = process.env.ONLY
-  const runs = { contact, handover, races, returning, bounce, cup }
+  const runs = { contact, handover, races, returning, bounce, cup, whole }
   const results = await Promise.allSettled(
-    Object.entries(runs).filter(([k]) => !chosen || k === chosen).map(([k, f]) => f().then(() => console.log(k, 'OK'), (e) => { throw new Error(k + ': ' + e.stack) })),
+    Object.entries(runs).filter(([k]) => (chosen ? k === chosen : k !== 'whole')).map(([k, f]) => f().then(() => console.log(k, 'OK'), (e) => { throw new Error(k + ': ' + e.stack) })),
   )
   if (results.some((r) => r.status === 'rejected'))
     await Promise.all(phones.map((p, i) => p.shot('hata-' + i + '-' + p.name.replace(/\W/g, '')).catch(() => {})))

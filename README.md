@@ -59,7 +59,7 @@ Oda sunucusu [`server/`](server/README.md) klasöründedir ve yalnızca mesaj ak
 - **Karşı karşıya** (Duba Kavgası, Halat Çekme, Sandal Yarışı, Çaydanlık Bomba!, Fırıldak Döner!, Sıcak Taş!, Peynir De!, Trambolin Yıldızı, Misket Meydanı): maçı oda sahibinin telefonu yürütür, saniyede 20 anlık görüntü yollar. Diğerleri dokunuşlarını gönderir ve iki görüntünün arasını doldurarak çizer. Misafirin kendi karakteri, henüz onaylanmamış dokunuşları yerelde yeniden oynatılarak gecikmesiz gösterilir (`own`).
 - **Yan yana** (diğer 15 oyun): herkes aynı tohumla aynı anda kendi cihazında oynar, oda sahibi puanları birleştirir.
 
-Bir oyunu karşı karşıya yapmak için `Match` üzerinde `snapshot` ve `apply` yazılır, dokunuşlar koltuk numarasıyla işlenir ve `src/games.ts` içinde `live: true` verilir. Oda sahibi düşerse tur iptal olur, oda sıradaki oyuncuyla sürer.
+Bir oyunu karşı karşıya yapmak için `Match` üzerinde `snapshot` ve `apply` yazılır, dokunuşlar koltuk numarasıyla işlenir ve `src/games.ts` içinde `live: true` verilir. Odada kupa 6, 12 ya da 24 oyundur; kısa kupada oyunlar her seferinde yeniden seçilir ve Kaptan Gaga sona kalır. Oda sahibi düşerse tur iptal olur, oda sıradaki oyuncuyla sürer.
 
 | Dosya | Görev |
 |---|---|
@@ -89,7 +89,7 @@ npm run test:offline
 npm run test:rooms
 ```
 
-`test:rooms` kendi oda sunucusunu açar ve 2–5 tarayıcıyla altı senaryo dener. Canlı adres için: `node tests/rooms.mjs https://donnerzeus.com/rumble/`
+`test:rooms` kendi oda sunucusunu açar ve 2–5 tarayıcıyla altı senaryo dener. Altı oyunluk kupanın tamamı için `ONLY=whole npm run test:rooms`, canlı adres için: `node tests/rooms.mjs https://donnerzeus.com/rumble/`
 
 Tarayıcı testleri yerel Chrome ve Playwright kullanır. 3B testinde kamera ve kontrol katmanlarının hizası, şuttan önce topun görünürlüğü ve rövanşta aynı WebGL bağlamının kullanılması denetlenir. Kare hızı ölçümü testi çalıştıran bilgisayara aittir. Kupa testinde dokunmalar CDP üzerinden gönderilir. Pazar siparişleri, denge göstergesi, top ve bariyerler ekrandaki piksellerden okunur. Sonuçlar ve ekran görüntüleri test-results altında incelenebilir. Yerel ağ sunucusu açıkken QR kontrolü için `npm run test:qr -- http://<yerel-IP>:4173/` çalıştırılır.
 

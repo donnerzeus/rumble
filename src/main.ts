@@ -23,7 +23,7 @@ import {
   DoorOpen,
 } from 'lucide'
 import { prepare3D, view } from './three/index.ts'
-import { games } from './games.ts'
+import { drawCup, games } from './games.ts'
 import { app, button, closeModal, get, icon, modal, notice, round, safe } from './ui.ts'
 import {
   awards,
@@ -80,7 +80,8 @@ let frame = 0,
   active = -1,
   run: Run,
   stalled = false,
-  resultAt = -Infinity
+  resultAt = -Infinity,
+  cupLength = 6
 const input: Input = { x: 0, y: 0, down: false, tilt: null }
 const tilt = tiltController(input)
 const game = () => games[order[stage]]
@@ -175,7 +176,7 @@ function start(isCup: boolean, index = 0) {
   stage = 0
   totals = [0, 0, 0, 0]
   wins = [0, 0, 0, 0]
-  order = cup ? games.map((_, i) => i) : [index]
+  order = cup ? drawCup(room ? cupLength : games.length, Math.random) : [index]
   open('ready')
 }
 /** Moves on to a page. In a room the host takes everyone along. */
@@ -546,7 +547,7 @@ function finale() {
 // ---- Rooms ----
 function lobby() {
   stopInput()
-  viewport('lobby', lobbyPage(room!))
+  viewport('lobby', lobbyPage(room!, cupLength))
   avatars()
 }
 function problem(text: string) {
@@ -611,8 +612,20 @@ function join(code: string) {
     message: '',
     deadline: 0,
   }
+  void stayAwake()
+}
+/** Keeps the screen on in a room. If the host's phone locks, everyone's match stops. */
+let awake: WakeLockSentinel | null = null
+async function stayAwake() {
+  if (!room || document.hidden || (awake && !awake.released)) return
+  // Refused in low power mode and missing in older browsers. The room works without it.
+  const lock = await navigator.wakeLock?.request('screen').catch(() => null)
+  if (room) awake = lock ?? null
+  else void lock?.release()
 }
 function leave() {
+  void awake?.release()
+  awake = null
   dropRound()
   room?.link.leave()
   room = null
@@ -843,6 +856,10 @@ app.addEventListener('click', (e) => {
   if (a !== 'sound') play('click')
   if (a.startsWith('game')) start(false, Number(a.slice(4)))
   if (a.startsWith('kick')) room!.link.send({ t: 'kick', seat: Number(a.slice(4)) })
+  if (a.startsWith('length')) {
+    cupLength = Number(a.slice(6))
+    lobby()
+  }
   if (a.startsWith('level')) {
     level = Number(a.slice(5))
     pick()
@@ -1036,6 +1053,7 @@ function handle(e: PointerEvent) {
 for (const event of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const)
   app.addEventListener(event, handle)
 document.addEventListener('visibilitychange', () => {
+  void stayAwake()
   if (!room) {
     if (document.hidden) pause()
   } else if (screen === 'play') {

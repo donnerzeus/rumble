@@ -1,4 +1,4 @@
-import type { Factory } from './engine.ts'
+import { shuffle, type Factory } from './engine.ts'
 import { duba } from './games/duba.ts'
 import { tea } from './games/tea.ts'
 import { football } from './games/ball.ts'
@@ -262,3 +262,14 @@ export const games: Game[] = [
     create: boss,
   },
 ]
+
+/** Games for a cup among friends: mostly face to face, freshly drawn each time, with the boss last. */
+export function drawCup(length: number, rng: () => number) {
+  const all = games.map((_, i) => i)
+  if (length >= games.length) return all
+  const boss = all.at(-1)!
+  const rest = shuffle(all.slice(0, -1), rng)
+  const together = rest.filter((i) => games[i].live).slice(0, Math.ceil((length - 1) * 0.7))
+  const apart = rest.filter((i) => !games[i].live).slice(0, length - 1 - together.length)
+  return [...shuffle([...together, ...apart], rng), boss]
+}

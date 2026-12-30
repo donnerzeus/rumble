@@ -265,12 +265,15 @@ test('Köfte Ritmi, Bit Pazarı, Fenerci ve Kaptan Gaga aktif oyuncuya puan kaza
   assert.equal(halatStars[0], halatStars[1])
   assert.equal(halatStars[2], halatStars[3])
 
-  const trampRes = play(match('trambolin', 42).scene, (t, i) => {
-    i.down = t % 0.9 < 0.65
-    i.x = 195 + Math.cos(t * 2.8) * 95
-    i.y = 340 + Math.sin(t * 2.8) * 95
-  })
-  assert.ok(trampRes.scores[0] >= 2, 'trambolin score ' + trampRes.scores[0])
+  // Circling blindly meets stars by chance, so judge the middle of many layouts rather than one
+  const tramp = Array.from({ length: 40 }, (_, seed) =>
+    play(match('trambolin', seed).scene, (t, i) => {
+      i.down = t % 0.9 < 0.65
+      i.x = 195 + Math.cos(t * 2.8) * 95
+      i.y = 340 + Math.sin(t * 2.8) * 95
+    }).scores[0],
+  ).sort((a, b) => a - b)
+  assert.ok(tramp[20] >= 8, 'trambolin median ' + tramp[20])
 
   const kopruRes = play(match('kopru', 42).scene, (t, i) => {
     const step = Math.floor(t / 0.55)
@@ -309,4 +312,41 @@ test('Köfte Ritmi, Bit Pazarı, Fenerci ve Kaptan Gaga aktif oyuncuya puan kaza
     i.y = 340 + Math.sin(t * 2.2) * 55
   })
   assert.ok(firRes.scores[0] >= 6, 'firildak score ' + firRes.scores[0])
+})
+test('Hedefe insan hızında yönelen oyuncu botları yenebilir, ama her zaman değil', () => {
+  for (const id of ['firildak', 'trambolin']) {
+    let won = 0
+    for (let seed = 0; seed < 60; seed++) {
+      const { scene } = match(id, seed * 7919 + 3)
+      const slip = random(seed + 99)
+      const seen: number[][] = []
+      let angle = 0
+      const { scores } = play(scene, (t, i) => {
+        const { n, d } = scene.snapshot!()
+        const targets =
+          id === 'firildak'
+            ? (d[4] as { x: number; z: number }[]).flatMap((c) => [c.x, c.z])
+            : [0, 1, 2, 3, 4, 5, 6].flatMap((k) => [n[24 + k * 3], n[25 + k * 3]])
+        seen.push([n[0], n[1], ...targets])
+        // A third of a second between decisions, each based on what was on screen 0.2 s earlier
+        if ((seen.length - 1) % 40 === 0) {
+          const [x, z, ...list] = seen[Math.max(0, seen.length - 25)]
+          let best = Infinity
+          for (let k = 0; k < list.length; k += 2) {
+            const far = Math.hypot(list[k] - x, list[k + 1] - z)
+            if (far < best) {
+              best = far
+              angle = Math.atan2(list[k + 1] - z, list[k] - x) + (slip() - 0.5) * 0.5
+            }
+          }
+          if (id === 'firildak' && Math.hypot(x, z) > 100) angle = Math.atan2(-z, -x)
+        }
+        i.down = true
+        i.x = t ? 195 + Math.cos(angle) * 60 : 195
+        i.y = t ? 400 + Math.sin(angle) * 60 : 400
+      })
+      if (scores[0] >= Math.max(...scores.slice(1))) won++
+    }
+    assert.ok(won >= 15 && won <= 48, id + ' ' + won + '/60')
+  }
 })

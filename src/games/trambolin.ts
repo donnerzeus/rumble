@@ -1,4 +1,4 @@
-import { clamp, colors, dist, drag, drop, grab, pack, refill, solo, span, sticks, unpack, type Factory } from '../engine.ts'
+import { clamp, colors, dist, drag, drop, grab, pack, refill, solo, span, sticks, unpack, wanderer, type Factory } from '../engine.ts'
 import { box, cream, face, gold, ink, label, oval, pointer, pop, red } from '../art.ts'
 import { view } from '../three/index.ts'
 import type { TrampItem } from '../three/trampoline.ts'
@@ -54,6 +54,7 @@ export const trambolin: Factory = (rng, hard, fx, { me, seats, only } = solo(fx)
     matDip = 0
   const stomps = [0, 0, 0, 0]
   const stick = sticks()
+  const minds = colors.map(() => wanderer(rng, hard ? 0.7 : 0.85, hard ? 1.3 : 1.6))
 
   return {
     duration: 15,
@@ -92,19 +93,14 @@ export const trambolin: Factory = (rng, hard, fx, { me, seats, only } = solo(fx)
         if (p.stun > 0) p.stun = Math.max(0, p.stun - dt)
         let { dx: mx, dy: my } = stick[p.id]
         if (bot(p.id)) {
-          // Bots chase nearest golden/mega star while steering clear of bombs!
-          let best = items[0],
-            bestD = 9999
-          for (const it of items) {
-            if (!it.active || it.kind === 'bomb') continue
-            const d = dist(it.x - p.x, it.z - p.z) - (it.kind === 'mega' ? 40 : 0)
-            if (d < bestD) {
-              bestD = d
-              best = it
-            }
-          }
-          mx = best.x - p.x
-          my = best.z - p.z
+          // Bots drift toward the nearest star and prefer the mega one
+          const to = minds[p.id](dt, () => {
+            const cost = (it: TrampItem) => dist(it.x - p.x, it.z - p.z) - (it.kind === 'mega' ? 40 : 0)
+            const best = items.filter((it) => it.kind !== 'bomb').reduce((a, b) => (cost(b) < cost(a) ? b : a))
+            return { x: best.x - p.x, y: best.z - p.z }
+          })
+          mx = to.x
+          my = to.y
           if (p.h > 78 && p.vh < 0 && rng() < (hard ? 0.03 : 0.014)) {
             p.stomp = true
             p.vh = -360

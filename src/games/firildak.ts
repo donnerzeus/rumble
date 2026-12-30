@@ -1,4 +1,4 @@
-import { colors, dist, drag, drop, grab, pack, refill, solo, span, sticks, unpack, type Factory } from '../engine.ts'
+import { colors, dist, drag, drop, grab, pack, refill, solo, span, sticks, unpack, wanderer, type Factory } from '../engine.ts'
 import { box, cream, face, gold, ink, label, oval, pointer, pop, red } from '../art.ts'
 import { view } from '../three/index.ts'
 import type { SpinCoin } from '../three/carousel.ts'
@@ -42,6 +42,7 @@ export const firildak: Factory = (rng, hard, fx, { me, seats, only } = solo(fx))
     flipClock = 4.8
   const kos = [0, 0, 0, 0]
   const stick = sticks()
+  const minds = colors.map(() => wanderer(rng, hard ? 0.95 : 1.1, hard ? 2 : 2.4))
 
   return {
     duration: 16,
@@ -115,19 +116,14 @@ export const firildak: Factory = (rng, hard, fx, { me, seats, only } = solo(fx))
 
         let { dx: mx, dy: my } = stick[p.id]
         if (bot(p.id)) {
-          // Bots chase nearest coin while staying safely away from the spinning rim!
-          let best = coins[0],
-            bestD = 9999
-          for (const co of coins) {
-            if (!co.active) continue
-            const d = dist(co.x - p.x, co.z - p.z)
-            if (d < bestD) {
-              bestD = d
-              best = co
-            }
-          }
-          mx = r > 98 ? -p.x : best.x - p.x
-          my = r > 98 ? -p.z : best.z - p.z
+          // Bots head for the nearest coin, and always back away from the spinning rim in time
+          const to = minds[p.id](dt, () => {
+            const near = (co: SpinCoin) => dist(co.x - p.x, co.z - p.z)
+            const best = coins.reduce((a, b) => (near(b) < near(a) ? b : a))
+            return { x: best.x - p.x, y: best.z - p.z }
+          })
+          mx = r > 98 ? -p.x : to.x
+          my = r > 98 ? -p.z : to.y
         }
         const n = Math.max(24, dist(mx, my))
         const spd = !bot(p.id) ? 158 : hard ? 132 : 112

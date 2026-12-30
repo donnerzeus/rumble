@@ -69,6 +69,26 @@ export function drag(s: Stick, x: number, y: number) {
 export function drop(s: Stick) {
   s.dx = s.dy = 0
 }
+/**
+ * Steers a bot the way a person would: it picks a heading, sticks with it for a moment and never aims perfectly.
+ * `pause` is the usual time between decisions in seconds, `slip` the widest aiming error in radians.
+ */
+export function wanderer(rng: () => number, pause: number, slip: number) {
+  let left = 0,
+    x = 0,
+    y = 0
+  return (dt: number, aim: () => { x: number; y: number }) => {
+    left -= dt
+    if (left <= 0) {
+      const to = aim()
+      const angle = Math.atan2(to.y, to.x) + (rng() - 0.5) * 2 * slip
+      x = Math.cos(angle) * 100
+      y = Math.sin(angle) * 100
+      left = pause * (0.7 + rng() * 0.6)
+    }
+    return { x, y }
+  }
+}
 export function pack<K extends string>(list: Record<K, number>[], keys: K[]) {
   return list.flatMap((item) => keys.map((k) => item[k]))
 }

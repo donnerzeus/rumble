@@ -25,7 +25,7 @@ export const invitePage = (name: string, code: string) =>
 
 export const inviteLink = (code: string) => location.origin + location.pathname + '?oda=' + code
 
-export function lobbyPage(room: { code: string; you: number; host: number; players: Player[] }) {
+export function lobbyPage(room: { code: string; you: number; host: number; players: Player[] }, cupLength: number) {
   const hosting = room.you === room.host
   const seats = botNames.map((bot, seat) => {
     const p = room.players.find((q) => q.seat === seat)
@@ -50,7 +50,8 @@ export function lobbyPage(room: { code: string; you: number; host: number; playe
  <ul class="seats">${seats.join('')}</ul>
  ${
    hosting
-     ? button('cup', 'Kupayı Başlat', Trophy, 'main') + button('pick', 'Oyun Seç', Grid2x2)
+     ? `<div class="level" role="group" aria-label="Kupa uzunluğu">${[6, 12, 24].map((n) => `<button data-do="length${n}" aria-pressed="${n === cupLength}">${n} oyun</button>`).join('')}</div>` +
+       button('cup', 'Kupayı Başlat', Trophy, 'main') + button('pick', 'Oyun Seç', Grid2x2)
      : '<p class="waiting">Oda sahibi oyunu seçiyor…</p>'
  }</section>`
 }
