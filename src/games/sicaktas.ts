@@ -1,4 +1,4 @@
-import { clamp, colors, dist, drag, drop, grab, pack, solo, sticks, unpack, type Factory } from '../engine.ts'
+import { clamp, colors, dist, drag, drop, grab, pack, solo, span, sticks, unpack, type Factory } from '../engine.ts'
 import { box, cream, face, gold, ink, label, oval, pointer, pop, red } from '../art.ts'
 import { view } from '../three/index.ts'
 
@@ -228,6 +228,7 @@ export const sicaktas: Factory = (rng, hard, fx, { me, seats, only } = solo(fx))
       unpack(tiles, ['heat', 'gone'], c, unpack(players, ['hop', 'air', 'stun', 'alive'], c, 2))
       unpack(players, ['kos'], d[0] as number[])
     },
+    own: (seat) => ({ n: span(seat * 4, 4), c: [2 + seat * 4], out: 3 + seat * 4 }),
     finish() {
       const s = players.map(score)
       return {

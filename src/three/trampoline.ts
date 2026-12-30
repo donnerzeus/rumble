@@ -78,6 +78,7 @@ export type TrampView = {
   items: TrampItem[]
   matDip: number
   leader: number
+  me: number
 }
 
 const camera = new PerspectiveCamera(41, W / H, 10, 2200)
@@ -113,7 +114,7 @@ function createTrampoline() {
     const shade = new Mesh(new PlaneGeometry(46, 38), shadowMat)
     shade.rotation.x = -Math.PI / 2
     shade.position.y = 5.6
-    const ring = new Mesh(new RingGeometry(17, 22, 28), new MeshBasicMaterial({ color: id ? col : gold }))
+    const ring = new Mesh(new RingGeometry(17, 22, 28), new MeshBasicMaterial({ color: col }))
     ring.rotation.x = -Math.PI / 2
     ring.position.y = 5.8
     scene.add(actor.body, shade, ring)
@@ -149,6 +150,7 @@ function createTrampoline() {
       a.shade.position.set(p.x + 2, 5.6, p.z - 2)
       a.shade.scale.setScalar(shScale)
       a.ring.position.set(p.x, 5.8, p.z)
+      a.ring.material.color.set(p.id === v.me ? gold : colors[p.id])
     }
 
     itemPool.forEach((slot, i) => {

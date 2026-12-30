@@ -1,9 +1,10 @@
-import { clamp, colors, dist, type Factory } from '../engine.ts'
+import { clamp, colors, dist, pack, refill, solo, unpack, type Factory } from '../engine.ts'
 import { box, cream, face, gold, ink, label, line, oval, poly, pop } from '../art.ts'
 import { view } from '../three/index.ts'
 
 // Simultaneous Slingshot Marble Arena (Misket Meydanı) from Rumble-Mahalle-Kupasi.pdf!
-export const misket: Factory = (rng, hard, fx) => {
+export const misket: Factory = (rng, hard, fx, { me, seats, only } = solo(fx)) => {
+  const bot = (id: number) => seats[id] === 'bot'
   const rounds = 3,
     len = 4.5,
     cx = 195,
@@ -22,22 +23,18 @@ export const misket: Factory = (rng, hard, fx) => {
   let t = 0,
     round = -1,
     local = 0,
-    aimX = 0,
-    aimY = -90,
-    ax = 0,
-    ay = 0,
-    dragging = false,
     launched = false,
-    scoredRound = false,
-    playerAimed = false
+    scoredRound = false
+  const aims = colors.map(() => ({ x: 0, y: 0, fromX: 0, fromY: 0, dragging: false, set: false }))
 
   function setupRound() {
     round++
     launched = false
     scoredRound = false
-    playerAimed = false
-    aimX = 0
-    aimY = 0
+    for (const a of aims) {
+      a.set = false
+      a.x = a.y = 0
+    }
     const starts = [
       [cx, cy + 126],
       [cx + 126, cy],
@@ -57,14 +54,17 @@ export const misket: Factory = (rng, hard, fx) => {
   function launchAll() {
     launched = true
     fx.sound('jump')
-    // Player launches using their dragged slingshot vector (0 if idle!)
-    if (playerAimed) {
-      balls[0].vx = clamp(aimX * 4.4, -460, 460)
-      balls[0].vy = clamp(aimY * 4.4, -460, 460)
-    }
-    // Bots aim toward center ring with subtle skill variance
-    for (let i = 1; i < 4; i++) {
-      const b = balls[i]
+    for (const b of balls) {
+      if (!bot(b.id)) {
+        // People launch with their dragged slingshot vector. Without one the marble stays put.
+        const aim = aims[b.id]
+        if (aim.set) {
+          b.vx = clamp(aim.x * 4.4, -460, 460)
+          b.vy = clamp(aim.y * 4.4, -460, 460)
+        }
+        continue
+      }
+      // Bots aim toward center ring with subtle skill variance
       const tx = cx + (rng() - 0.5) * (hard ? 42 : 78)
       const ty = cy + (rng() - 0.5) * (hard ? 42 : 78)
       const dx = tx - b.x,
@@ -83,40 +83,39 @@ export const misket: Factory = (rng, hard, fx) => {
       const d = dist(b.x - cx, b.y - cy)
       const pts = d < 38 ? 4 : d < 86 ? 2 : d <= ringR ? 1 : 0
       // Only award ring points if the marble actually launched (prevents idle player scoring at start rim)
-      if (b.id === 0 && !playerAimed) continue
+      if (!bot(b.id) && !aims[b.id].set) continue
       scores[b.id] += pts
-      if (b.id === 0 && pts > 0) {
-        fx.sound('goal')
+      if (pts > 0) {
         const at = view ? view.projectMarble(b.x, b.y) : { x: b.x, y: b.y }
-        fx.burst(at.x, at.y, gold, 10 + pts * 2)
-        fx.say(195, 290, pts === 4 ? 'TAM MERKEZ! +4' : '+' + pts + ' PUAN!', gold)
+        only(b.id).sound('goal')
+        only(b.id).burst(at.x, at.y, gold, 10 + pts * 2)
+        only(b.id).say(195, 290, pts === 4 ? 'TAM MERKEZ! +4' : '+' + pts + ' PUAN!', gold)
       }
     }
   }
 
   return {
     duration: Math.ceil(rounds * len),
-    press(x, y) {
+    press(x, y, seat = me) {
       if (launched) return
-      dragging = true
-      ax = x
-      ay = y
+      Object.assign(aims[seat], { dragging: true, fromX: x, fromY: y })
     },
-    move(x, y) {
-      if (!dragging || launched) return
+    move(x, y, seat = me) {
+      const aim = aims[seat]
+      if (!aim.dragging || launched) return
       // Pull back like a slingshot (or push forward cleanly — opposite pull vector launches!)
-      const dx = ax - x,
-        dy = ay - y
+      const dx = aim.fromX - x,
+        dy = aim.fromY - y
       const d = dist(dx, dy)
       if (d > 8) {
         const k = Math.min(115, d) / d
-        aimX = dx * k
-        aimY = dy * k
-        playerAimed = true
+        aim.x = dx * k
+        aim.y = dy * k
+        aim.set = true
       }
     },
-    release() {
-      dragging = false
+    release(_x, _y, seat = me) {
+      aims[seat].dragging = false
     },
     update(dt) {
       t += dt
@@ -137,10 +136,8 @@ export const misket: Factory = (rng, hard, fx) => {
             b.out = true
             if (b.lastHit >= 0) {
               scores[b.lastHit] += 2
-              if (b.lastHit === 0) {
-                fx.sound('goal')
-                fx.say(195, 260, 'DIŞARI SEKTİRDİN! +2', gold)
-              }
+              only(b.lastHit).sound('goal')
+              only(b.lastHit).say(195, 260, 'DIŞARI SEKTİRDİN! +2', gold)
             }
             fx.sound('drop')
           }
@@ -171,22 +168,24 @@ export const misket: Factory = (rng, hard, fx) => {
             a.lastHit = b.id
             b.lastHit = a.id
             fx.sound('hit')
-            if (a.id === 0 || b.id === 0) {
-              fx.shake(4)
-              const at = view ? view.projectMarble((a.x + b.x) / 2, (a.y + b.y) / 2) : { x: a.x, y: a.y }
-              fx.burst(at.x, at.y, gold, 6)
+            const at = view ? view.projectMarble((a.x + b.x) / 2, (a.y + b.y) / 2) : { x: a.x, y: a.y }
+            for (const { id } of [a, b]) {
+              only(id).shake(4)
+              only(id).burst(at.x, at.y, gold, 6)
             }
           }
         }
       }
     },
     draw(c) {
-      view.drawMarbles(c, { time: t, balls, aimX, aimY, aiming: !launched })
+      view.drawMarbles(c, { time: t, balls, aiming: !launched, me })
+      const mine = balls[me],
+        aim = aims[me]
 
       // Draw crisp projected slingshot arrow from player's marble while aiming
-      if (!launched && playerAimed) {
-        const start = view.projectMarble(balls[0].x, balls[0].y, 16)
-        const end = view.projectMarble(balls[0].x + aimX * 1.35, balls[0].y + aimY * 1.35, 16)
+      if (!launched && aim.set) {
+        const start = view.projectMarble(mine.x, mine.y, 16)
+        const end = view.projectMarble(mine.x + aim.x * 1.35, mine.y + aim.y * 1.35, 16)
         line(c, [start.x, start.y, end.x, end.y], gold, 6)
         c.save()
         c.translate(end.x, end.y)
@@ -194,7 +193,7 @@ export const misket: Factory = (rng, hard, fx) => {
         poly(c, [-14, -10, 6, 0, -14, 10], gold, 2.5, ink)
         c.restore()
       } else if (!launched) {
-        const pos = view.projectMarble(balls[0].x, balls[0].y, 18)
+        const pos = view.projectMarble(mine.x, mine.y, 18)
         oval(c, pos.x, pos.y, 24, 24, '', 3, gold)
       }
 
@@ -203,7 +202,7 @@ export const misket: Factory = (rng, hard, fx) => {
       label(
         c,
         !launched
-          ? playerAimed
+          ? aim.set
             ? 'Nişan kilitli! Atışa hazır…'
             : 'Geri çekip merkeze nişan al!'
           : 'MİSKETLER ÇARPIŞIYOR!',
@@ -220,17 +219,32 @@ export const misket: Factory = (rng, hard, fx) => {
       colors.forEach((_, i) => {
         const x = 53 + i * 95
         box(c, x - 40, 602, 80, 48, ink, 14, 3)
-        box(c, x - 40, 598, 80, 47, i ? cream : gold, 14, 3)
+        box(c, x - 40, 598, 80, 47, i === me ? gold : cream, 14, 3)
         face(c, i, x - 17, 623, 16)
         label(c, '' + scores[i], x + 17, 623, 21, ink, 0)
       })
+    },
+    snapshot: () => ({
+      n: pack(balls, ['x', 'y', 'vx', 'vy']),
+      c: [t, local],
+      d: [round, launched, balls.map((b) => b.out), scores],
+    }),
+    apply({ n, c, d }) {
+      // The aim is the viewer's own drawing, so it is only cleared when the host starts a new round
+      if (d[0] !== round) setupRound()
+      round = d[0] as number
+      launched = d[1] as boolean
+      unpack(balls, ['x', 'y', 'vx', 'vy'], n)
+      ;[t, local] = c
+      balls.forEach((b, i) => (b.out = (d[2] as boolean[])[i]))
+      refill(scores, d[3])
     },
     finish() {
       return {
         scores,
         unit: 'puan',
-        message: scores[0]
-          ? 'Misket Meydanı’nda ' + scores[0] + ' puan topladın!'
+        message: scores[me]
+          ? 'Misket Meydanı’nda ' + scores[me] + ' puan topladın!'
           : 'Misketlerin çemberin dışına uçtu!',
       }
     },

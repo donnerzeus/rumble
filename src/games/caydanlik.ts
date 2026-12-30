@@ -1,4 +1,4 @@
-import { clamp, colors, dist, drag, drop, grab, pack, refill, solo, sticks, unpack, type Factory } from '../engine.ts'
+import { clamp, colors, dist, drag, drop, grab, pack, refill, solo, span, sticks, unpack, type Factory } from '../engine.ts'
 import { box, cream, face, gold, ink, label, oval, pointer, pop, red } from '../art.ts'
 import { view } from '../three/index.ts'
 
@@ -219,6 +219,7 @@ export const caydanlik: Factory = (rng, hard, fx, { me, seats, only } = solo(fx)
       refill(scores, d[1])
       refill(passes, d[2])
     },
+    own: (seat) => ({ n: span(seat * 4, 4), c: [3 + seat * 2] }),
     finish() {
       return {
         scores,

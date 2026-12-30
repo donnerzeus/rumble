@@ -746,8 +746,10 @@ function begin(start: Start) {
         run = r.hosted = hostRun(scene, input, seats, start.seed, fx.take, r.link.send)
       } else {
         // The host plays every sound and burst for this seat, so the local copy stays quiet
-        deal(start.seed, { me, seats, names: start.names, only: () => mute }, mute)
-        run = r.guest = guestRun(scene, r.you, visual.fx, r.link.send)
+        const quiet = { me, seats, names: start.names, only: () => mute }
+        const ghost = game().create(random(start.seed), hard(), mute, quiet)
+        deal(start.seed, quiet, mute)
+        run = r.guest = guestRun(scene, r.you, visual.fx, r.link.send, ghost, r.link.trip)
       }
     } else {
       deal(start.seed)

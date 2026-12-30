@@ -1,10 +1,11 @@
-import { clamp, colors, dist, type Factory } from '../engine.ts'
+import { clamp, colors, dist, drag, drop, grab, pack, refill, solo, span, sticks, unpack, type Factory } from '../engine.ts'
 import { box, cream, face, gold, ink, label, oval, pointer, pop, red } from '../art.ts'
 import { view } from '../three/index.ts'
 import type { TrampItem } from '../three/trampoline.ts'
 
 // 3D Aerial Bounce & Stomp Star Collector (Trambolin Yıldızı) — Jamboree Trampoline Time archetype!
-export const trambolin: Factory = (rng, hard, fx) => {
+export const trambolin: Factory = (rng, hard, fx, { me, seats, only } = solo(fx)) => {
+  const bot = (id: number) => seats[id] === 'bot'
   const scores = [0, 0, 0, 0]
   const starts: [number, number][] = [
     [-68, 56],
@@ -50,38 +51,32 @@ export const trambolin: Factory = (rng, hard, fx) => {
   ]
 
   let t = 0,
-    ax = 0,
-    ay = 0,
-    dx = 0,
-    dy = 0,
-    matDip = 0,
-    stomps = 0
+    matDip = 0
+  const stomps = [0, 0, 0, 0]
+  const stick = sticks()
 
   return {
     duration: 15,
-    press(x, y) {
-      ax = x
-      ay = y
-      dx = dy = 0
+    press(x, y, seat = me) {
+      grab(stick[seat], x, y)
     },
-    move(x, y) {
-      dx = x - ax
-      dy = y - ay
+    move(x, y, seat = me) {
+      drag(stick[seat], x, y)
     },
-    release() {
-      dx = dy = 0
-      const me = players[0]
-      if (me.h > 26 && !me.stomp && me.stun <= 0) {
-        me.stomp = true
-        me.vh = -390
-        stomps++
-        fx.sound('jump')
+    release(_x, _y, seat = me) {
+      drop(stick[seat])
+      const p = players[seat]
+      if (p.h > 26 && !p.stomp && p.stun <= 0) {
+        p.stomp = true
+        p.vh = -390
+        stomps[seat]++
+        only(seat).sound('jump')
       }
     },
     update(dt, input) {
       t += dt
       matDip = Math.max(0, matDip - dt * 4.5)
-      if (!input.down) dx = dy = 0
+      if (!input.down) drop(stick[me])
 
       // Gentle circular drift on floating bombs
       for (const it of items) {
@@ -95,9 +90,8 @@ export const trambolin: Factory = (rng, hard, fx) => {
 
       for (const p of players) {
         if (p.stun > 0) p.stun = Math.max(0, p.stun - dt)
-        let mx = dx,
-          my = dy
-        if (p.id > 0) {
+        let { dx: mx, dy: my } = stick[p.id]
+        if (bot(p.id)) {
           // Bots chase nearest golden/mega star while steering clear of bombs!
           let best = items[0],
             bestD = 9999
@@ -117,7 +111,7 @@ export const trambolin: Factory = (rng, hard, fx) => {
           }
         }
         const n = Math.max(24, dist(mx, my))
-        const spd = p.stun > 0 ? 30 : p.id === 0 ? 158 : hard ? 132 : 112
+        const spd = p.stun > 0 ? 30 : !bot(p.id) ? 158 : hard ? 132 : 112
         const tvx = dist(mx, my) > 5 ? (mx / n) * spd : 0
         const tvz = dist(mx, my) > 5 ? (my / n) * spd : 0
         p.vx += (tvx - p.vx) * Math.min(1, dt * 8)
@@ -140,12 +134,10 @@ export const trambolin: Factory = (rng, hard, fx) => {
           p.vh = wasStomp ? 375 : 275
           if (wasStomp) {
             matDip = 1
-            if (p.id === 0) {
-              fx.sound('hit')
-              fx.shake(4)
-              const at = view ? view.projectTramp(p.x, p.z, 10) : { x: 195, y: 380 }
-              fx.burst(at.x, at.y, gold, 10)
-            }
+            const at = view ? view.projectTramp(p.x, p.z, 10) : { x: 195, y: 380 }
+            only(p.id).sound('hit')
+            only(p.id).shake(4)
+            only(p.id).burst(at.x, at.y, gold, 10)
             // Shockwave knocks nearby rivals outward!
             for (const o of players) {
               if (o.id === p.id) continue
@@ -157,9 +149,7 @@ export const trambolin: Factory = (rng, hard, fx) => {
                 o.vz += uz * 165
               }
             }
-          } else if (p.id === 0) {
-            fx.sound('step')
-          }
+          } else only(p.id).sound('step')
         }
 
         // Check item collection in 3D space!
@@ -173,23 +163,19 @@ export const trambolin: Factory = (rng, hard, fx) => {
                 p.stun = 0.75
                 scores[p.id] = Math.max(0, scores[p.id] - 2)
                 items[i] = makeItem('bomb')
-                if (p.id === 0) {
-                  fx.sound('hit')
-                  fx.shake(6)
-                  fx.say(195, 290, 'DİKENLİ BALON! -2', red)
-                }
+                only(p.id).sound('hit')
+                only(p.id).shake(6)
+                only(p.id).say(195, 290, 'DİKENLİ BALON! -2', red)
               }
             } else {
               const pts = it.kind === 'mega' ? 3 : 1
               scores[p.id] += pts
               const kind = it.kind
               items[i] = makeItem(kind)
-              if (p.id === 0) {
-                fx.sound(pts > 1 ? 'win' : 'goal')
-                const at = view ? view.projectTramp(p.x, p.z, p.h + 24) : { x: 195, y: 300 }
-                fx.burst(at.x, at.y, pts > 1 ? '#58f2ff' : gold, pts > 1 ? 14 : 8)
-                fx.say(195, 280, pts > 1 ? 'MEGA YILDIZ! +3' : '+1 YILDIZ!', pts > 1 ? '#58f2ff' : gold)
-              }
+              const at = view ? view.projectTramp(p.x, p.z, p.h + 24) : { x: 195, y: 300 }
+              only(p.id).sound(pts > 1 ? 'win' : 'goal')
+              only(p.id).burst(at.x, at.y, pts > 1 ? '#58f2ff' : gold, pts > 1 ? 14 : 8)
+              only(p.id).say(195, 280, pts > 1 ? 'MEGA YILDIZ! +3' : '+1 YILDIZ!', pts > 1 ? '#58f2ff' : gold)
             }
           }
         }
@@ -198,16 +184,17 @@ export const trambolin: Factory = (rng, hard, fx) => {
     draw(c) {
       const top = Math.max(...scores)
       const leader = top > 0 ? scores.indexOf(top) : -1
-      view.drawTrampoline(c, { time: t, players, items, matDip, leader })
+      view.drawTrampoline(c, { time: t, players, items, matDip, leader, me })
 
-      const me = players[0]
-      const tip = view.projectTramp(me.x, me.z, me.h + 62)
+      const p = players[me]
+      const { dx, dy } = stick[me]
+      const tip = view.projectTramp(p.x, p.z, p.h + 62)
       pointer(c, clamp(tip.x, 22, 368), clamp(tip.y - 10, 108, 560))
 
-      if (dist(dx, dy) > 4 && me.stun <= 0) {
+      if (dist(dx, dy) > 4 && p.stun <= 0) {
         const k = 42 / Math.max(42, dist(dx, dy))
-        oval(c, ax, ay, 40, 40, '#10182b88', 2, cream)
-        oval(c, ax + dx * k, ay + dy * k, 17, 17, gold, 3)
+        oval(c, stick[me].x, stick[me].y, 40, 40, '#10182b88', 2, cream)
+        oval(c, stick[me].x + dx * k, stick[me].y + dy * k, 17, 17, gold, 3)
       }
 
       box(c, 22, 74, 346, 44, ink, 14)
@@ -217,18 +204,33 @@ export const trambolin: Factory = (rng, hard, fx) => {
       colors.forEach((_, i) => {
         const x = 53 + i * 95
         box(c, x - 40, 602, 80, 48, ink, 14, 3)
-        box(c, x - 40, 598, 80, 47, i ? cream : gold, 14, 3)
+        box(c, x - 40, 598, 80, 47, i === me ? gold : cream, 14, 3)
         face(c, i, x - 17, 623, 16)
         label(c, '' + scores[i], x + 17, 623, 21, ink, 0)
       })
     },
+    snapshot: () => ({
+      n: [...pack(players, ['x', 'z', 'vx', 'vz', 'h', 'vh']), ...pack(items, ['x', 'z', 'h'])],
+      c: [t, matDip, ...pack(players, ['stun'])],
+      d: [scores, stomps, players.map((p) => p.stomp), items.map((it) => it.kind)],
+    }),
+    apply({ n, c, d }) {
+      unpack(items, ['x', 'z', 'h'], n, unpack(players, ['x', 'z', 'vx', 'vz', 'h', 'vh'], n))
+      ;[t, matDip] = c
+      unpack(players, ['stun'], c, 2)
+      refill(scores, d[0])
+      refill(stomps, d[1])
+      players.forEach((p, i) => (p.stomp = (d[2] as boolean[])[i]))
+      items.forEach((it, i) => (it.kind = (d[3] as TrampItem['kind'][])[i]))
+    },
+    own: (seat) => ({ n: span(seat * 6, 6), d: [2] }),
     finish() {
       return {
         scores,
         unit: 'yıldız',
-        message: stomps
-          ? 'Trambolinde ' + stomps + ' sert zıplayışla ' + scores[0] + ' yıldız topladın!'
-          : 'Gökyüzünden ' + scores[0] + ' yıldız kaptın.',
+        message: stomps[me]
+          ? 'Trambolinde ' + stomps[me] + ' sert zıplayışla ' + scores[me] + ' yıldız topladın!'
+          : 'Gökyüzünden ' + scores[me] + ' yıldız kaptın.',
       }
     },
   }

@@ -71,7 +71,8 @@ test('Uzaktaki oyuncunun parmağı kendi koltuğunu oynatır, botun koltuğunu o
   for (const g of live) {
     const play = (acting: boolean) => {
       const t = table(g.id, 9, 1)
-      for (let i = 0; i < 300; i++) {
+      // Four seconds: Misket Meydanı puts every marble back at 4.5
+      for (let i = 0; i < 240; i++) {
         if (acting) wiggle(t, i, 1)
         t.host.step(frame)
         t.guest.step(frame)
@@ -83,8 +84,8 @@ test('Uzaktaki oyuncunun parmağı kendi koltuğunu oynatır, botun koltuğunu o
       poked = table(g.id, 9, 1)
     for (let i = 0; i < 300; i++) {
       calm.host.step(frame)
-      if (i % 20 === 0) for (const k of ['down', 'move', 'up'] as const) poked.host.receive(2, { t: 'input', k, x: 250, y: 300 + i / 3, at: 0 })
-      poked.host.receive(1, { t: 'input', k: 'move', x: NaN, y: 1, at: 0 })
+      if (i % 20 === 0) for (const k of ['down', 'move', 'up'] as const) poked.host.receive(2, { t: 'input', k, x: 250, y: 300 + i / 3, at: 0, q: 1 })
+      poked.host.receive(1, { t: 'input', k: 'move', x: NaN, y: 1, at: 0, q: 1 })
       poked.host.step(frame)
     }
     assert.deepEqual(poked.sent, calm.sent, g.id + ' bot seat ignores')
@@ -119,7 +120,7 @@ test('Halatta gecikmeli dokunuş, oyuncunun gördüğü ana göre değerlendiril
   const pull = (lag: number) => {
     const t = table('halat', 3)
     while (t.host.elapsed < 0.85 + lag) t.host.step(1 / 120)
-    t.host.receive(1, { t: 'input', k: 'down', x: 195, y: 540, at: 0.85 })
+    t.host.receive(1, { t: 'input', k: 'down', x: 195, y: 540, at: 0.85, q: 1 })
     t.host.step(1 / 120)
     return (t.scene.snapshot!().d[1] as number[])[1]
   }
@@ -161,5 +162,78 @@ test('Ortak saatle geride kalan telefon, düzgün çalışanla aynı sonuca var�
       return scene.finish().scores
     }
     assert.deepEqual(play([1 / 60]), play([1 / 60, 3, 0.4]), g.id)
+  }
+})
+
+/** Runs a match over a network that delays every message by `lag` seconds each way. */
+function delayed(id: string, seed: number, lag: number, predict: boolean) {
+  const g = games.find((x) => x.id === id)!
+  const seats: Seat[] = ['local', 'remote', 'bot', 'bot']
+  const make = (me: number) => g.create(random(seed), false, mute, { me, seats, names, only: () => mute })
+  const scene = make(0),
+    copy = make(1)
+  let now = 0
+  const wire: { due: number; run: () => void }[] = []
+  const post = (run: () => void) => void wire.push({ due: now + lag, run })
+  const host = hostRun(scene, idle(), seats, seed, () => [], (s) => {
+    const m = JSON.parse(JSON.stringify(s)) as State
+    post(() => guest.receive(m))
+  })
+  const guest = guestRun(copy, 1, mute, (m) => post(() => host.receive(1, m)), predict ? make(1) : undefined, () => lag * 2)
+  return {
+    guest,
+    host,
+    at: (m: typeof scene) => {
+      const { n } = m.snapshot!()
+      return m.own!(1).n!.slice(0, 2).map((i) => n[i])
+    },
+    scene,
+    copy,
+    step() {
+      now += frame
+      while (wire[0]?.due <= now) wire.shift()!.run()
+      host.step(frame)
+      guest.step(frame)
+    },
+  }
+}
+test('Tahmin, kendi karakterindeki gecikmeyi siler ve ev sahibinden sapmaz', () => {
+  for (const id of ['duba', 'caydanlik', 'firildak', 'sicaktas', 'peynirde', 'trambolin']) {
+    const reaction = (predict: boolean) => {
+      const a = delayed(id, 5, 0.06, predict),
+        b = delayed(id, 5, 0.06, predict)
+      for (let i = 0; i < 40; i++) {
+        a.step()
+        b.step()
+      }
+      a.guest.touch('down', 195, 400)
+      a.guest.touch('move', 260, 400)
+      for (let i = 1; i < 60; i++) {
+        a.step()
+        b.step()
+        if (Math.abs(a.at(a.copy)[0] - b.at(b.copy)[0]) > 0.5) return i
+      }
+      return 60
+    }
+    const quick = reaction(true),
+      slow = reaction(false)
+    assert.ok(quick <= 5 && slow >= quick + 6, `${id} reacts after ${quick} frames, without prediction ${slow}`)
+    // Where the guest draws itself now is where the host has it one trip later
+    const t = delayed(id, 8, 0.06, true)
+    const drawn: number[][] = [],
+      real: number[][] = []
+    for (let i = 0; i < 600; i++) {
+      if (i % 40 === 0) t.guest.touch('down', 195, 400)
+      if (i % 40 < 30) t.guest.touch('move', 195 + 60 * Math.cos(i / 25), 400 + 60 * Math.sin(i / 25))
+      if (i % 40 === 30) t.guest.touch('up', 195, 400)
+      t.step()
+      drawn.push(t.at(t.copy))
+      real.push(t.at(t.scene))
+    }
+    const off = drawn.slice(60, 590).map((p, i) => Math.hypot(p[0] - real[i + 64][0], p[1] - real[i + 64][1])).sort((x, y) => x - y)
+    const middle = off[Math.floor(off.length / 2)]
+    const rough = off[Math.floor(off.length * 0.9)]
+    if (process.env.SHOW) console.log(id, 'median', middle.toFixed(1), '90%', rough.toFixed(1))
+    assert.ok(middle < 8 && rough < 40, id + ' error ' + middle + ' / ' + rough)
   }
 })

@@ -114,6 +114,8 @@ export const sandal: Factory = (rng, hard, fx, { me, seats, only } = solo(fx)) =
       refill(combo, d[1])
       finished = d[2] as boolean
     },
+    // Distances stay the host's: showing only your own boat ahead would promise wins that never came
+    own: (seat) => ({ c: [1 + seat * 2, 2 + seat * 2], d: [0, 1] }),
     done() {
       return finished
     },

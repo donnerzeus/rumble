@@ -122,6 +122,7 @@ export const halat: Factory = (rng, hard, fx, { me, seats, names, only } = solo(
       refill(surges, d[1])
       wonEarly = d[2] as boolean
     },
+    own: (seat) => ({ n: [0], c: [2 + team(seat)] }),
     done() {
       return wonEarly
     },

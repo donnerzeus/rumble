@@ -1,4 +1,4 @@
-import { colors, dist, drag, drop, grab, pack, refill, solo, sticks, unpack, type Factory } from '../engine.ts'
+import { colors, dist, drag, drop, grab, pack, refill, solo, span, sticks, unpack, type Factory } from '../engine.ts'
 import { box, cream, face, gold, ink, label, oval, pointer, pop, red } from '../art.ts'
 import { view } from '../three/index.ts'
 import type { SpinCoin } from '../three/carousel.ts'
@@ -245,6 +245,7 @@ export const firildak: Factory = (rng, hard, fx, { me, seats, only } = solo(fx))
       players.forEach((p, i) => (p.out = (d[3] as boolean[])[i]))
       refill(coins, d[4])
     },
+    own: (seat) => ({ n: span(seat * 4, 4), c: [2 + seat * 2], out: 3 + seat * 2 }),
     finish() {
       return {
         scores,

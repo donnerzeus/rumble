@@ -223,6 +223,19 @@ async function returning() {
   const own = guest.sent.find((m) => m.k === 'score').score
   assert.ok(merged.some(([n, s]) => n === 'Can' && parseInt(s) === own))
 }
+/** The two newest contact games. */
+async function bounce() {
+  const host = await create('Nil')
+  const guest = await joinLink('Mert', host.code)
+  const all = [host, guest]
+  for (const [id, label] of [[17, 'Trambolin'], [13, 'Misket']]) {
+    await host.tap('pick')
+    await launch(host, all, id)
+    await Promise.all([...all.map((p, i) => play(p, i)), guest.page.waitForTimeout(4600).then(() => guest.shot(label.toLowerCase()))])
+    await sameResult(all, label)
+    assert.ok(guest.states.length > 150 && guest.states.at(-1).a[1] > 20, label + ' confirms touches')
+  }
+}
 /** A cup with a full room and a fifth phone watching. */
 async function cup() {
   const host = await create('Ada')
@@ -253,7 +266,7 @@ async function cup() {
 }
 try {
   const chosen = process.env.ONLY
-  const runs = { contact, handover, races, returning, cup }
+  const runs = { contact, handover, races, returning, bounce, cup }
   const results = await Promise.allSettled(
     Object.entries(runs).filter(([k]) => !chosen || k === chosen).map(([k, f]) => f().then(() => console.log(k, 'OK'), (e) => { throw new Error(k + ': ' + e.stack) })),
   )

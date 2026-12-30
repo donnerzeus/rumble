@@ -1,4 +1,4 @@
-import { clamp, dist, colors, drag, drop, grab, pack, refill, solo, sticks, unpack, type Factory } from '../engine.ts'
+import { clamp, dist, colors, drag, drop, grab, pack, refill, solo, span, sticks, unpack, type Factory } from '../engine.ts'
 import { cream, ink, gold, oval, box, label, pop, face, poly } from '../art.ts'
 import { view } from '../three/index.ts'
 
@@ -288,6 +288,7 @@ export const duba: Factory = (rng, hard, fx, { me, seats, names, only } = solo(f
         })),
       )
     },
+    own: (seat) => ({ n: span(1 + seat * 4, 4), c: [4 + seat * 5, 6 + seat * 5], out: 3 + seat * 5 }),
     finish() {
       return {
         scores: ps.map(score),

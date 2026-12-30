@@ -24,6 +24,11 @@ export type FX = {
  * d: discrete values, copied as they are.
  */
 export type Snapshot = { n: number[]; c: number[]; d: unknown[] }
+/**
+ * The parts of a snapshot that a guest may predict for their own seat: indexes into n and c, and per-seat lists in d.
+ * `out` is a clock that runs while the player is off the board. Nothing is predicted then.
+ */
+export type Own = { n?: number[]; c?: number[]; d?: number[]; out?: number }
 /** Seat defaults to `me`. `at` is the match time the player was looking at when they touched the screen. */
 type Touch = (x: number, y: number, seat?: number, at?: number) => void
 export type Match = {
@@ -35,6 +40,7 @@ export type Match = {
   release?: Touch
   snapshot?: () => Snapshot
   apply?: (s: Snapshot) => void
+  own?: (seat: number) => Own
   finish: () => { scores: number[]; message: string; unit: string; teams?: boolean }
   done?: () => boolean
 }
@@ -70,6 +76,7 @@ export function unpack<K extends string>(list: Record<K, number>[], keys: K[], v
   for (const item of list) for (const k of keys) item[k] = values[from++] as (typeof item)[K]
   return from
 }
+export const span = (from: number, length: number) => Array.from({ length }, (_, i) => from + i)
 export function refill<T>(list: T[], values: unknown) {
   list.splice(0, list.length, ...(values as T[]))
 }

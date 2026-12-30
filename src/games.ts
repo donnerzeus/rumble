@@ -158,6 +158,7 @@ export const games: Game[] = [
   },
   {
     id: 'misket',
+    live: true,
     three: true,
     name: 'Misket Meydanı',
     category: 'Nişan',
@@ -195,6 +196,7 @@ export const games: Game[] = [
   },
   {
     id: 'trambolin',
+    live: true,
     three: true,
     name: 'Trambolin Yıldızı',
     category: 'Aksiyon',

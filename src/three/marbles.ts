@@ -72,9 +72,8 @@ export type MarbleBall = { id: number; x: number; y: number; vx: number; vy: num
 export type MarblesView = {
   time: number
   balls: MarbleBall[]
-  aimX: number
-  aimY: number
   aiming: boolean
+  me: number
 }
 
 const camera = new PerspectiveCamera(41, W / H, 10, 2200)
@@ -132,7 +131,7 @@ function createMarbles() {
     const sh = new Mesh(new PlaneGeometry(38, 32), shadowMat)
     sh.rotation.x = -Math.PI / 2
     sh.position.y = 0.8
-    const ring = new Mesh(new RingGeometry(17, 21, 24), new MeshBasicMaterial({ color: id ? col : gold }))
+    const ring = new Mesh(new RingGeometry(17, 21, 24), new MeshBasicMaterial({ color: col }))
     ring.rotation.x = -Math.PI / 2
     ring.position.y = 1.2
     scene.add(mesh, sh, ring)
@@ -158,6 +157,7 @@ function createMarbles() {
       m.mesh.rotation.z -= b.vx * 0.0025
       m.sh.position.set(x + 3, 0.8, z - 3)
       m.ring.position.set(x, 1.2, z)
+      m.ring.material.color.set(b.id === v.me ? gold : colors[b.id])
     }
 
     render(c, scene, camera)

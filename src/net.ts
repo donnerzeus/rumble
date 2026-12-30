@@ -34,11 +34,11 @@ export type End = {
   unit: string
 }
 export type Cue = [event: 'burst' | 'say' | 'sound' | 'shake', seat: number, ...args: unknown[]]
-/** `x` is the match time in seconds. The server reserves `s` for the sender's seat. */
-export type State = Snapshot & { t: 'state'; seed: number; x: number; e: Cue[] }
+/** `x` is the match time in seconds, `a` the last touch (`q`) applied for each seat. The server reserves `s` for the sender's seat. */
+export type State = Snapshot & { t: 'state'; seed: number; x: number; a: number[]; e: Cue[] }
 export type Touch = 'down' | 'move' | 'up' | 'cancel'
 export type Play =
-  | { t: 'input'; k: Touch; x: number; y: number; at: number }
+  | { t: 'input'; k: Touch; x: number; y: number; at: number; q: number }
   | { t: 'input'; k: 'ready' }
   | { t: 'input'; k: 'score'; seed: number; score: number }
 type Welcome = {
@@ -170,6 +170,8 @@ export function connect(
   return {
     leave,
     now: () => Date.now() + offset,
+    /** Round trip to the server in seconds. */
+    trip: () => (Number.isFinite(best) ? best : 100) / 1000,
     send(msg: Outgoing) {
       if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg))
     },
