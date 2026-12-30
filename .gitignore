@@ -1,0 +1,7 @@
+node_modules/
+dist/
+output/
+.taste-skill/
+test-results/
+.playwright-mcp/
+.DS_Store
