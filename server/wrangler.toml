@@ -1,0 +1,19 @@
+# Rumble: statik dosyalar + çok oyunculu oda sunucusu (Durable Object)
+# Yayınlama: npx wrangler login   (bir kez, tarayıcıdan Cloudflare hesabına izin ver)
+#            npx wrangler deploy  (bu klasörde)
+name = "rumble"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+routes = [{ pattern = "donnerzeus.com/rumble*", zone_name = "donnerzeus.com" }]
+
+[observability]
+enabled = true
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
